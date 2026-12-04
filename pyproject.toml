@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = [
     "asyncssh>=2.24.1",
     "croniter>=7.0.0",
-    "httpx>=0.28.1",
+    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pyarrow==26.0.1",
     "python-dotenv>=1.2.4",
