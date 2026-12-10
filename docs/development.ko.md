@@ -62,7 +62,7 @@ node --test tests/test_ui.mjs
 1. GitHub 저장소 **Settings → Environments**에 `testpypi`와 `pypi` 환경을
    설정합니다. 배포 제한에서 릴리즈 태그를 허용해야 합니다. 필수 검토자를 지정하면
    해당 게시 작업은 승인을 기다립니다.
-2. **각** 인덱스에 프로젝트 `deciflow`, 소유자 `call518`, 저장소 `DeciFlow`,
+2. **각** 인덱스에 프로젝트 `deciflow`, 소유자 `call518`, 저장소 `DeciFlow-AI-Decision`,
    워크플로 `pypi-publish.yml`, 해당 환경(`testpypi` 또는 `pypi`)으로
    Trusted Publisher를 등록합니다. Pending Publisher는 첫 업로드 성공 시 프로젝트를
    생성하며 프로젝트 이름을 예약하지는 않습니다.
@@ -82,7 +82,7 @@ node --test tests/test_ui.mjs
 - `aN`·`bN`·`rcN`으로 끝나는 태그는 prerelease로 생성하며 Latest로 지정하지 않습니다. 정식 Release의 Latest는 GitHub가 자동 선택합니다. Release 작업만 직렬화하며 최대 100개의 대기 작업을 유지합니다.
 - 버전 태그는 한 번에 하나씩 push하세요. 동시 또는 역순 게시에서는 새 Release가 이전 버전 태그의 잘못된 기준이 될 수 있으며, 추측하여 게시하지 않고 안전하게 실패합니다.
 
-- 이미 게시된 패키지 버전은 덮어쓸 수 없습니다. TestPyPI 성공 후 PyPI가 실패하면 원인을 해결하고 같은 워크플로 실행에서 실패한 작업을 재실행하여 기존 배포 파일을 사용하세요.
+- 이미 게시된 패키지 버전은 덮어쓸 수 없습니다. 업로드 전에 게시 작업이 실패하면 원인을 해결하고 같은 워크플로 실행에서 실패한 작업을 재실행하여 기존 배포 파일을 사용하세요.
 - GitHub Release 생성만 실패하면 실패한 Release 작업만 재실행하고 성공한 패키지 업로드는 재실행하지 마세요. Release 실패는 이미 인덱스에 게시된 패키지를 되돌리지 않습니다. 설치나 로컬 검증은 업로드하지 않습니다.
 - `python3 -m scripts.publish_release TAG`는 워크플로용 게시 명령입니다.
 

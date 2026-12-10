@@ -66,9 +66,10 @@ Before the first tag push:
    and `pypi`. Ensure any deployment restrictions allow release tags. Required
    reviewers, if configured, pause the corresponding publishing job for approval.
 2. On **each** index, register a Trusted Publisher with project name `deciflow`,
-   owner `call518`, repository `DeciFlow`, workflow `pypi-publish.yml`, and its
-   matching environment (`testpypi` or `pypi`). A Pending Publisher creates the
-   project on the first successful upload; it does not reserve the project name.
+   owner `call518`, repository `DeciFlow-AI-Decision`, workflow
+   `pypi-publish.yml`, and its matching environment (`testpypi` or `pypi`).
+   A Pending Publisher creates the project on the first successful upload; it
+   does not reserve the project name.
 3. Commit the release changes, including this workflow, and create and push the
    chosen version tag on that commit. Pushing an old commit without this workflow
    does not use the new release process.
@@ -87,7 +88,7 @@ write default is required. The workflow does not create tags or commits.
 - GitHub selects Latest automatically for normal Releases. Only Release jobs are serialized, with up to 100 pending jobs retained.
 - Push version tags one at a time; concurrent or out-of-order publishing can make a newer Release an invalid baseline for an older tag, which fails safely rather than guessing.
 
-- Existing package versions cannot be overwritten. If TestPyPI succeeds but PyPI fails, fix the cause and rerun the failed job in the same workflow run to reuse its artifacts.
+- Existing package versions cannot be overwritten. If a publishing job fails before upload, fix the cause and rerun the failed job in the same workflow run to reuse the build artifacts.
 - If only GitHub Release creation fails, rerun only the failed Release job; do not rerun successful package uploads. A Release failure does not roll back packages already published to either index.
 - Installing or running local checks does not upload anything; `python3 -m scripts.publish_release TAG` is a publishing command for the workflow.
 
