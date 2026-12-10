@@ -136,9 +136,7 @@ def test_native_entrypoint_selects_access_mode(
     monkeypatch.setattr(native_proxy, "run_with_proxy", proxy)
     monkeypatch.setattr(server.uvicorn, "run", direct)
     monkeypatch.setattr(server, "restart_process", lambda: calls.append("restart"))
-    monkeypatch.setattr(server.app.state, "managed_native_proxy", False, raising=False)
-    monkeypatch.setattr(server.app.state, "restart_requested", False, raising=False)
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
+    server.app.state.managed_native_proxy = False
     server.main(manage_proxy=True)
     if enabled and managed:
         assert calls == [("127.0.0.1", 4567, "protected"), "restart"]

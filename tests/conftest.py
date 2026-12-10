@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from starlette.datastructures import State
 
 from deciflow.profiles import DEFAULT_PROFILES
 
@@ -28,10 +29,14 @@ def anyio_backend() -> str:
 
 @pytest.fixture(autouse=True)
 def engine_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Keep provider tests independent of developer secrets and shell settings."""
+    """Isolate application state, provider settings, and paths for each test."""
     from deciflow import server
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
-    monkeypatch.setattr(server.app.state, "restart_requested", False, raising=False)
+
+    monkeypatch.setattr(
+        server.app,
+        "state",
+        State({"reset_requested": False, "restart_requested": False}),
+    )
     monkeypatch.setenv("DECIFLOW_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("DECIFLOW_LOG_DIR", "")
     monkeypatch.delenv("DECIFLOW_ENV_PATH", raising=False)

@@ -76,7 +76,6 @@ async def test_reset_requires_origin_confirmation_and_defers_deletion(
     marker = root / "keep-until-shutdown"
     marker.write_text("test")
     monkeypatch.setenv("DECIFLOW_DATA_DIR", str(root))
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
     called = asyncio.Event()
 
     async def handle_shutdown() -> None:
@@ -107,7 +106,6 @@ async def test_reset_deletes_after_jobs_stop_and_restarts(
 ) -> None:
     root = tmp_path / "data"
     monkeypatch.setenv("DECIFLOW_DATA_DIR", str(root))
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
     calls: list[str] = []
     original_reset = server.reset_data
 
@@ -143,7 +141,6 @@ async def test_reset_reports_incomplete_cleanup_after_restart(
 ) -> None:
     monkeypatch.setenv("DECIFLOW_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.delenv("_DECIFLOW_RESET_ERROR", raising=False)
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
     restarted: list[bool] = []
 
     def handle_failure(root: Path) -> None:

@@ -90,8 +90,6 @@ async def test_configuration_api_requires_origin_and_never_returns_keys(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "private-synthetic-value")
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
-    monkeypatch.setattr(server.app.state, "restart_requested", False, raising=False)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=server.app), base_url="http://localhost"
     ) as client:
@@ -118,7 +116,7 @@ async def test_configuration_api_requires_origin_and_never_returns_keys(
             )["source"]
             == "UI Override"
         )
-        monkeypatch.setattr(server.app.state, "restart_requested", True)
+        server.app.state.restart_requested = True
         assert (await client.put("/api/configuration", json={})).status_code == 409
 
 
@@ -133,8 +131,6 @@ def test_reference_help_is_from_template_and_contains_no_secret_values() -> None
 async def test_restart_requires_confirmation_and_conflicts_with_reset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(server.app.state, "reset_requested", False, raising=False)
-    monkeypatch.setattr(server.app.state, "restart_requested", False, raising=False)
     calls = []
 
     async def shutdown() -> None:
