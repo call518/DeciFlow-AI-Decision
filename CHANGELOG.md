@@ -4,6 +4,12 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Release dates use UTC. Each release lists non-merge commits that changed
 files other than CHANGELOG.md, ordered by UTC author time, newest first.
 
+## [0.7.9](https://github.com/call518/DeciFlow-AI-Decision/compare/0.7.8...0.7.9) - 2026-12-11
+
+- feat(release): generate changelog from release tags ([e0751f6](https://github.com/call518/DeciFlow-AI-Decision/commit/e0751f6496675859b132e9bc1d96ab0a2e3e76ba))
+- fix(release): order release notes by UTC author time ([cec4bd4](https://github.com/call518/DeciFlow-AI-Decision/commit/cec4bd48037a4dcd17d0d89ae24d51f8f7e52b8b))
+- docs: update PyPI publishing instructions after repository rename ([8adf324](https://github.com/call518/DeciFlow-AI-Decision/commit/8adf3242a2be86820bb3e4863157a80d84bf3f7e))
+
 ## [0.7.8](https://github.com/call518/DeciFlow-AI-Decision/compare/0.7.7...0.7.8) - 2026-12-10
 
 - test: isolate Starlette app state to fix pytest 9.2 teardown ([3c4b525](https://github.com/call518/DeciFlow-AI-Decision/commit/3c4b5257aa1e512887d6a74c280e13e850f9f7ee))
