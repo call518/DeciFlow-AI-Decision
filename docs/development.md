@@ -79,7 +79,7 @@ publishing jobs. Only the GitHub Release job receives `contents: write` and uses
 the automatically provided `GITHUB_TOKEN`; no personal token or repository-wide
 write default is required. The workflow does not create tags or commits.
 
-- Release notes collect **full commit messages**, including merge commits and breaking change descriptions, in oldest-first topological order with commit links. The range starts after the most recently **published GitHub Release**, not the preceding Git tag.
+- Release notes list **full commit messages**, including merge commits and breaking change descriptions, with commit links and UTC author timestamps. The newest author timestamp appears first. The range starts after the most recently **published GitHub Release**.
 - Published prereleases count as a previous Release; drafts and the current tag are excluded. Tags without a Release do not narrow the range. With no published Release, all history reachable from the current tag is included.
 - Commit messages are preserved verbatim rather than translated or summarized.
 

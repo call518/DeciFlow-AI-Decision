@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -21,7 +22,7 @@ def command(*args: str) -> str:
 
 
 def release_notes(repository: str, tag: str, previous: str | None) -> str:
-    """Collect full commit messages in oldest-first topological order."""
+    """Collect full commit messages by descending UTC author timestamp."""
     current = command("git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
     revision = current
     if previous:
@@ -33,20 +34,24 @@ def release_notes(repository: str, tag: str, previous: str | None) -> str:
     raw = command(
         "git",
         "log",
-        "--reverse",
         "--topo-order",
-        "--format=%H%x00%B%x00",
+        "--format=%H%x00%at%x00%B%x00",
         revision,
         "--",
     )
     parts = raw.split("\0")
+    commits = [
+        (int(timestamp), sha.strip(), message.strip())
+        for sha, timestamp, message in zip(parts[::3], parts[1::3], parts[2::3])
+    ]
+    commits.sort(key=lambda commit: commit[0], reverse=True)
     notes = [
         f"## {tag}",
         f"Changes since {previous}." if previous else "Initial release.",
         "",
     ]
-    for index in range(0, len(parts) - 1, 2):
-        sha, message = parts[index].strip(), parts[index + 1].strip()
+    for timestamp, sha, message in commits:
+        authored = datetime.fromtimestamp(timestamp, UTC)
         # A longer fence preserves messages containing Markdown code fences.
         fence = "`" * max(
             3, max((len(m) + 1 for m in re.findall(r"`+", message)), default=3)
@@ -54,6 +59,8 @@ def release_notes(repository: str, tag: str, previous: str | None) -> str:
         notes.extend(
             [
                 f"### [{sha[:7]}](https://github.com/{repository}/commit/{sha})",
+                f"{authored:%Y-%m-%d %H:%M:%S} UTC",
+                "",
                 f"{fence}text",
                 message,
                 fence,
