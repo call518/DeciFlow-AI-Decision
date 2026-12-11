@@ -92,6 +92,20 @@ write default is required. The workflow does not create tags or commits.
 - If only GitHub Release creation fails, rerun only the failed Release job; do not rerun successful package uploads. A Release failure does not roll back packages already published to either index.
 - Installing or running local checks does not upload anything; `python3 -m scripts.publish_release TAG` is a publishing command for the workflow.
 
+## Generate the Changelog
+
+From the DeciFlow checkout with full Git history, release tags, and a GitHub
+`origin`, run `python scripts/generate_changelog.py` with Python 3.11 or newer.
+This regenerates [CHANGELOG.md](../CHANGELOG.md) for existing tags. Sections are
+ordered by version and use UTC dates. Each section lists non-merge commits that
+changed files other than `CHANGELOG.md`, newest by author time first.
+
+To prepare a new release, pass its intended tag, for example
+`python scripts/generate_changelog.py 0.8.0`. The script adds the commits since
+the highest existing release tag to a section dated today in UTC. Commit the
+generated file before creating the matching tag. Run the generator without a
+version to refresh the section dates from the tags.
+
 
 ## Verify a Distribution
 

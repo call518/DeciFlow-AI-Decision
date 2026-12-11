@@ -166,5 +166,6 @@ See [Sources](docs/sources.md), [Usage](docs/usage.md), and
 | [Result JSON](docs/results.md) | Request/result examples and field reference |
 | [Configuration](docs/configuration.md) | Environment reference, operational overrides, logging, and maintenance |
 | [Development and Releases](docs/development.md) | Tests, model evaluation, package verification, and publishing |
+| [Changelog](CHANGELOG.md) | Changes by release tag |
 
 [Laya](https://github.com/NandhaKishorM/laya) · [Jev](https://docs.typesafe.ai/introduction/quickstart)

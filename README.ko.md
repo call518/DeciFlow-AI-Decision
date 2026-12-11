@@ -154,5 +154,6 @@ DeciFlow는 이벤트를 읽고 Laya 또는 Jev에 Task의 Criteria를 적용한
 | [결과 JSON](docs/results.ko.md) | 요청·결과 예제와 필드 참조 |
 | [설정](docs/configuration.ko.md) | 환경변수 참조·운영 재정의·로그·유지 관리 |
 | [개발과 릴리즈](docs/development.ko.md) | 테스트·모델 평가·패키지 검증·게시 |
+| [변경 이력](CHANGELOG.md) | 릴리스 태그별 변경 사항 |
 
 [Laya](https://github.com/NandhaKishorM/laya) · [Jev](https://docs.typesafe.ai/introduction/quickstart)

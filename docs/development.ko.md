@@ -86,6 +86,18 @@ node --test tests/test_ui.mjs
 - GitHub Release 생성만 실패하면 실패한 Release 작업만 재실행하고 성공한 패키지 업로드는 재실행하지 마세요. Release 실패는 이미 인덱스에 게시된 패키지를 되돌리지 않습니다. 설치나 로컬 검증은 업로드하지 않습니다.
 - `python3 -m scripts.publish_release TAG`는 워크플로용 게시 명령입니다.
 
+## 변경 이력 생성
+
+전체 Git 이력과 릴리스 태그가 있고 GitHub `origin`이 설정된 DeciFlow 저장소에서
+Python 3.11 이상으로 `python scripts/generate_changelog.py`를 실행합니다.
+[CHANGELOG.md](../CHANGELOG.md)는 기존 태그를 버전 순서와 UTC 날짜로 기록합니다.
+각 섹션은 `CHANGELOG.md` 외의 파일을 변경한 비병합 커밋을 작성 시각 기준 최신순으로 표시합니다.
+
+새 릴리스를 준비할 때는 `python scripts/generate_changelog.py 0.8.0`처럼 생성할
+태그를 전달합니다. 기존 최고 버전 태그 이후의 커밋이 오늘의 UTC 날짜로 추가됩니다.
+생성된 파일을 커밋한 뒤 같은 태그를 만드세요. 태그 날짜로 섹션을 갱신하려면 버전 인수
+없이 생성 명령을 실행하세요.
+
 
 ## 배포 파일 검증
 
