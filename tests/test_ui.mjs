@@ -5360,3 +5360,22 @@ test('unchanged Task poll keeps controls and empty lists link to a useful next s
   vm.runInContext('registeredTasks=[];renderTaskMonitor()',context);
   assert.equal(list.children[1].href,'/tasks/new');
 });
+
+test('changed editor requires confirmation on menu navigation and back',async()=>{
+  const location={pathname:'/tasks/new',search:''};
+  const {context,nodes,listeners}=workspace([],undefined,undefined,null,location);
+  await new Promise(resolve=>setImmediate(resolve));
+  context.history={pushState:(_,__,path)=>{location.pathname=path;}};
+  vm.runInContext('handleDraftInput()',context);
+  const dialog=nodes.get('maintenance-dialog') || context.document.getElementById('maintenance-dialog');
+  dialog.showModal=()=>{dialog.returnValue='cancel';dialog.onclose();};
+  await nodes.get('nav-main').onclick();
+  assert.equal(location.pathname,'/tasks/new');
+  location.pathname='/tasks';
+  await listeners.get('popstate')();
+  assert.equal(location.pathname,'/tasks/new');
+  dialog.showModal=()=>{dialog.returnValue='approve';dialog.onclose();};
+  await nodes.get('nav-main').onclick();
+  assert.equal(location.pathname,'/');
+  assert.equal(vm.runInContext('hasDraft()',context),false);
+});

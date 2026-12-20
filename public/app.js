@@ -605,6 +605,7 @@ function handleViewConfiguration(id, title, fields, reference = null) {
 }
 let sshKeys = [];
 function handleCloseKey() {
+  if(draftRoute.startsWith('/settings/ssh-keys/'))draftRoute='';
   editingSSHKey = null;
   $('ssh-key-material').hidden = false;
   $('ssh-key-file').required = true;
@@ -826,6 +827,7 @@ document.addEventListener?.('visibilitychange', handleScheduleHostChecks);
 $('test-ssh-host').onclick=()=>handleTestHost();
 $('ssh-host-form').oninput=()=>{renderHostTestResult(null,'');};
 function handleCloseHost() {
+  if(draftRoute.startsWith('/settings/ssh-hosts/'))draftRoute='';
   handleCloseInlineView('ssh-host-view');
   editingSSHHost = null; $('ssh-host-registry').hidden = false;
   $('ssh-host-editor').hidden = true; $('ssh-host-view').hidden = true;
@@ -1114,6 +1116,7 @@ async function handleFetchTasks() {
   }
 }
 function handleCloseTask() {
+  if(draftRoute.startsWith('/tasks/'))draftRoute='';
   handleCloseInlineView('task-view');handleCloseInlineView('task-history');
   editingTask=null; $('task-registry').hidden=false;$('task-editor').hidden=true;$('task-view').hidden=true;$('task-history').hidden=true;
 }
@@ -1307,6 +1310,28 @@ async function handleSelectTask(identity) {
 
 }
 
+let draftRoute='';
+function handleDraftInput() {
+  draftRoute=routeLocation();
+}
+for(const name of ['task','source','action','criteria','ssh-key','ssh-host']){
+  const editor=$(name+'-editor');
+  editor.addEventListener?.('input',handleDraftInput);
+  editor.addEventListener?.('change',handleDraftInput);
+}
+function hasDraft(){
+  return Boolean(draftRoute || (currentSettingsSection==='configuration' && configurationDirty));
+}
+async function handleLeaveDraft(navigate,back=false){
+  const original=draftRoute || '/settings/configuration';
+  if(!await handleConfirmMaintenance('Discard Changes?','Leaving this editor will discard unsaved changes.','Discard Changes','danger')){
+    if(back)handleWriteRoute(original);
+    return;
+  }
+  draftRoute='';
+  configurationDirty=false;
+  return navigate();
+}
 const workspaceMenu = $('workspace-menu');
 function handleCloseMenu() {
   if (workspaceMenu.getAttribute?.('aria-expanded') !== 'true') return;
@@ -1514,6 +1539,7 @@ function handleEditAction(index) {
   $('action-editor').scrollIntoView?.({ block: 'nearest' });
 }
 function handleCloseAction() {
+  if(draftRoute.startsWith('/actions/'))draftRoute='';
   editingAction = null; actionRows = [];
   $('action-editor').replaceChildren(); $('action-editor').hidden = true;
   $('cancel-action').hidden = true;
@@ -1771,6 +1797,7 @@ function handleEditCriteria(id, template = null, generatedPurpose = null) {
   criteriaTokenPanel=null;criteriaTokenDetailsOpen=false;
   handleCloseConfiguration('criteria-view');
   editingCriteria = id; criteriaTemplate = template;
+  if(template)handleDraftInput();
   const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
   criteriaDraftId=id || `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
   const profile = template || criteriaProfiles[id] || {label:'',instructions:'Use only observed evidence.',questions:{
@@ -1822,11 +1849,11 @@ function handleEditCriteria(id, template = null, generatedPurpose = null) {
       const review=element('input','');review.type='checkbox';review.checked=decisionReviewOptions(definition).includes(key);review.setAttribute('aria-label','Needs Review When Selected');const reviewLabel=element('label','Needs Review','option-review');reviewLabel.append(review);
       const option={key:input,text:description,entry,review,reviewLabel};optionRows.push(option);
       input.oninput=description.oninput=handleRenderCriteriaTokens;
-      remove.onclick=()=>{optionRows.splice(optionRows.indexOf(option),1);entry.remove();handleRenderCriteriaTokens();};
+      remove.onclick=()=>{handleDraftInput();optionRows.splice(optionRows.indexOf(option),1);entry.remove();handleRenderCriteriaTokens();};
       entry.append(input,description,remove,reviewLabel);options.append(entry);handleRenderCriteriaTokens();
     };
     for(const [key,text] of Object.entries(definition.criteria || {}))addOption(key,text);
-    const add=element('button','Add Option / Level','quiet');add.type='button';add.onclick=()=>addOption(row.type.value==='score'?String(optionRows.length):`option_${optionRows.length+1}`,'');
+    const add=element('button','Add Option / Level','quiet');add.type='button';add.onclick=()=>{handleDraftInput();addOption(row.type.value==='score'?String(optionRows.length):`option_${optionRows.length+1}`,'');};
     const updateType=()=>{optionHelp.textContent=row.type.value==='choice'?'Options: left is the unique Option ID (for example, booking); right defines when it applies. Add 2–255 options. all and failed are reserved.':row.type.value==='score'?'Levels: write 2–10 definitions from lowest to highest. Positions become scores 0, 1, 2, ...; the result is probability-weighted.':'No options are needed. Write a Yes/No question in Instructions and define what counts as Yes. The result is a Yes probability, not a completed action.';options.setAttribute('data-type',row.type.value);options.hidden=add.hidden=row.type.value==='noul';for(const option of optionRows){option.key.hidden=row.type.value==='score';option.reviewLabel.hidden=row.type.value!=='choice';}refreshPrimary();};
     row.type.onchange=updateType;row.id.oninput=row.label.oninput=refreshPrimary;
     const tools=element('div','','decision-editor-tools');
@@ -1837,12 +1864,12 @@ function handleEditCriteria(id, template = null, generatedPurpose = null) {
         list.replaceChildren(...decisionRows.map(item=>item.panel));refreshPrimary();
       };tools.append(button);
     }
-    const remove=element('button','Remove Decision','quiet');remove.type='button';remove.onclick=()=>{decisionRows.splice(decisionRows.indexOf(row),1);panel.remove();refreshPrimary();};tools.append(remove);
+    const remove=element('button','Remove Decision','quiet');remove.type='button';remove.onclick=()=>{handleDraftInput();decisionRows.splice(decisionRows.indexOf(row),1);panel.remove();refreshPrimary();};tools.append(remove);
     row.panel=panel;row.options=optionRows;decisionRows.push(row);panel.append(optionHelp,options,add,tools);list.append(panel);updateType();
   };
   for(const [id,q] of Object.entries(profileQuestions(profile)))appendQuestion(id,q);
   primary.value=profile.defaultDecision;
-  const add=element('button','Add Decision','quiet');add.type='button';add.onclick=()=>{if(savingCriteria)return;let index=decisionRows.length+1;while(decisionRows.some(row=>row.id.value===`decision_${index}`))index++;appendQuestion(`decision_${index}`,{label:'',type:'choice',instructions:'',criteria:{first:'',other:''}});};
+  const add=element('button','Add Decision','quiet');add.type='button';add.onclick=()=>{if(savingCriteria)return;handleDraftInput();let index=decisionRows.length+1;while(decisionRows.some(row=>row.id.value===`decision_${index}`))index++;appendQuestion(`decision_${index}`,{label:'',type:'choice',instructions:'',criteria:{first:'',other:''}});};
   criteriaTokenPanel=element('div','','criteria-token-estimate');
   criteriaTokenPanel.setAttribute('role','status');criteriaTokenPanel.setAttribute('aria-live','polite');
   const editorHeader=element('div','','card-title');editorHeader.append(element('h3',id?'Edit Profile':'Add Profile'));
@@ -1883,6 +1910,7 @@ function handleValidateCriteria(showMessage = true) {
   return errors.length === 0;
 }
 function handleCloseCriteria() {
+  if(draftRoute.startsWith('/criteria/'))draftRoute='';
   criteriaEditVersion++;
   criteriaTokenPanel=null;
   editingCriteria = null; criteriaFields = {}; criteriaTemplate = null; criteriaDraftId = null;
@@ -2065,6 +2093,7 @@ function handleEditSource(index) {
   handleEditUsage('Source',source.id,form);
 }
 function handleCloseSource() {
+  if(draftRoute.startsWith('/sources/'))draftRoute='';
   editingSource = null; sourceFields = {}; $('source-editor').replaceChildren();
   $('source-editor').hidden = true; $('cancel-source').hidden = true; renderSources();
 }
@@ -2196,6 +2225,7 @@ function updateSourceSettings(paths = $('file-path').value.split('\n').map(s => 
       $('file-path').value = sourceRows.map(item => item.path).join('\n');
     };
     remove.onclick = () => {
+      handleDraftInput();
       const remaining = sourceRows.filter(item => item !== source).map(item => item.path);
       $('file-path').value = remaining.join('\n');
       updateSourceSettings(remaining);
@@ -2206,10 +2236,12 @@ function updateSourceSettings(paths = $('file-path').value.split('\n').map(s => 
 }
 $('file-path').oninput = () => updateSourceSettings();
 $('add-source').onclick = () => {
+  handleDraftInput();
   updateSourceSettings([...sourceRows.map(item => item.path), '']);
   sourceRows.at(-1).name.focus?.();
 };
 $('reset-sources').onclick = () => {
+  handleDraftInput();
   const available = sampleSources.filter(sample => registeredSources.some(source => source.id === sample.id));
   const defaults = (available.length ? available : registeredSources.slice(0, 1)).map(source => source.id).join('\n');
   for (const path of defaults.split('\n')) sourcePreferences.set(path, { profile: defaultSourceProfiles[sampleSources.find(source => source.id === path)?.path || registeredSources.find(source => source.id === path)?.path] || '4e6d5417-611e-49e0-8e23-2444a0f49ee4', chunkEvents: 1, actionId: '' });
@@ -3532,7 +3564,11 @@ async function handleRoute() {
   if(open){await open();return;}
   handleMessage(view==='settings'?(section==='ssh-keys'?'ssh-key-message':'ssh-host-message'):`${view==='sources'?'source':view==='actions'?'action':view==='criteria'?'criteria':'task'}-message`,'The linked item is unavailable or has been deleted.',true);
 }
-function handleRouteEvent(){return handleRoute().catch(error=>handleMessage('message',error.message,true));}
+function handleRouteEvent(){
+  const navigate=()=>handleRoute().catch(error=>handleMessage('message',error.message,true));
+  if(!hasDraft())return navigate();
+  if(!$('maintenance-dialog').open)return handleLeaveDraft(navigate,true);
+}
 // Keep list searches within this tab without persisting unsaved editor fields.
 const listSearchIds=['source-search','criteria-search','action-search','task-search','ssh-key-search','ssh-host-search'];
 let listSearchPreferences={};
@@ -3549,6 +3585,9 @@ for(const id of listSearchIds){
 if(globalThis.location){
   globalThis.addEventListener('hashchange',handleRouteEvent);
   globalThis.addEventListener('popstate',handleRouteEvent);
+  globalThis.addEventListener('beforeunload',event=>{
+    if(hasDraft()){event.preventDefault();event.returnValue=true;}
+  });
   handleRouteEvent();
 }
 
@@ -3572,7 +3611,7 @@ async function handleLoadSources() {
 }
 for(const [id,path] of [['nav-main','/'],['nav-sources','/sources'],['nav-actions','/actions'],['nav-criteria','/criteria'],['nav-tasks','/tasks'],['nav-settings','/settings'],['nav-ssh-keys','/settings/ssh-keys'],['nav-ssh-hosts','/settings/ssh-hosts'],['nav-configuration','/settings/configuration']]){
   const link=$(id);link.setAttribute('href',path);const show=link.onclick;
-  link.onclick=event=>{if(event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))return;event?.preventDefault?.();return show();};
+  link.onclick=event=>{if(event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))return;event?.preventDefault?.();return hasDraft()?handleLeaveDraft(show):show();};
 }
 renderSources();
 const sourceLoadPromise = handleLoadSources();

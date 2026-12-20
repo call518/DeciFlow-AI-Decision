@@ -2,6 +2,8 @@
 
 [English](usage.md) | [한국어](usage.ko.md) | [Documentation](README.md) | [README](../README.md)
 
+Leaving a changed editor through the menu or Back asks before discarding the draft. Reloading or closing the tab uses the browser’s leave warning.
+
 ## Sign In and Access
 
 When signed in, your email appears in an account badge directly below the Decision Engine status at the top right. Click the badge to open the account menu and select **Sign Out**.
