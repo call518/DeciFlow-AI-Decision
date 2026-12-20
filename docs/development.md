@@ -41,6 +41,8 @@ UI regression test (requires Node.js only for testing):
 node --test tests/test_ui.mjs
 ```
 
+Push and tag publishing workflows run UI tests before Pytest.
+
 Tests cover both providers without paid calls, input budgets, streaming,
 cancellation, and file discovery/rotation. Keep both READMEs and actual/example
 `.env` files synchronized; environment comments use English and Korean.

@@ -29,6 +29,9 @@ jobs:
       - name: Install Dependencies
         run: uv sync --frozen --group dev
 
+      - name: Test Browser UI Logic
+        run: node --test tests/test_ui.mjs
+
       - name: Run Pytest
         run: uv run --frozen pytest -ra
 
