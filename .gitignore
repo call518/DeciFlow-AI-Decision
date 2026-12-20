@@ -231,6 +231,10 @@ __marimo__/
 /action-data/
 /data/
 
+# Private analysis reports
+/report/
+/reports/
+
 # Vim swap files
 *.swp
 *.swo
