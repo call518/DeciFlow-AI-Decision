@@ -1024,8 +1024,9 @@ function renderTasks() {
   handleParkInlineView('task-view');handleParkInlineView('task-history');
   $('task-registry').hidden=editingTask!==null;
   const list=$('task-list'); list.replaceChildren();
-  const table=element('table','','action-list'); const head=element('tr','');
-  for(const title of ['Name','Enabled','Execution','Status','Next Run','Manage']) head.append(element('th',title));
+  const table=element('table','','action-list task-table'); const head=element('tr','');
+  const columns=['Name','Enabled','Execution','Status','Next Run','Manage'];
+  for(const title of columns) head.append(element('th',title));
   table.append(head); const query=$('task-search').value.toLowerCase();
   for(const task of registeredTasks.filter(task=>task.name.toLowerCase().includes(query)).sort(compareNames)) {
     const row=element('tr',''); const run=task.activeRun || task.latestRun;
@@ -1047,6 +1048,7 @@ function renderTasks() {
       if(label==='Resume')button.disabled=!['paused','pausing'].includes(task.activeRun?.state);
       controls.append(button);
     }
+    Array.from(row.children).forEach((cell,index)=>cell.setAttribute('data-label',columns[index]));
     row.append(controls);handleAppendViewRow(table,row,'task-view',task.id);
     handleAppendViewRow(table,row,'task-history',task.id,'History');
   }
@@ -1282,6 +1284,15 @@ async function handleSelectTask(identity) {
 
 }
 
+const workspaceMenu = $('workspace-menu');
+function handleCloseMenu() {
+  if (workspaceMenu.getAttribute?.('aria-expanded') !== 'true') return;
+  workspaceMenu.setAttribute('aria-expanded','false');
+  workspaceMenu.focus();
+}
+workspaceMenu.onclick=()=>workspaceMenu.setAttribute('aria-expanded',String(workspaceMenu.getAttribute('aria-expanded')!=='true'));
+$('workspace-nav').onkeydown=event=>{if(event.key==='Escape')handleCloseMenu();};
+workspaceMenu.onkeydown=$('workspace-nav').onkeydown;
 let currentView = null;
 let currentSettingsSection = null;
 function handleMenuNavigation(view, section=null) {
@@ -1299,6 +1310,7 @@ function handleMenuNavigation(view, section=null) {
   handleNavigation(view, section);
 }
 function handleNavigation(view, section=null, path=null) {
+  handleCloseMenu();
   if(view==='settings' && section==='ssh-hosts' && (currentView!=='settings' || currentSettingsSection!=='ssh-hosts'))autoCheckedHosts.clear();
   currentView = view;
   currentSettingsSection = view === 'settings' ? section : null;

@@ -419,7 +419,7 @@ footer {
     padding: 18px
   }
 
-  .nav,.aside-bottom,aside .caption {
+  .aside-bottom,aside .caption {
     display: none
   }
 
@@ -1301,12 +1301,12 @@ footer {
 .source-input-paths { display: grid; gap: 4px; }
 .source-input-paths code { font-family: var(--code-font); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  :is(.source-list, .reference-list), :is(.source-list, .reference-list) > tbody { display: block; }
-  :is(.source-list, .reference-list) > tr, :is(.source-list, .reference-list) > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 0; border-bottom: 1px solid #dce6df; }
-  :is(.source-list, .reference-list) > tr:has(> th), :is(.source-list, .reference-list) > tbody > tr:has(> th) { display: none; }
-  :is(.source-list, .reference-list) > tr > td, :is(.source-list, .reference-list) > tbody > tr > td { border: 0; padding: 3px 0; }
-  :is(.source-list, .reference-list) .action-list-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 7px; }
-  :is(.source-list, .reference-list) .action-list-controls > .quiet { margin: 0; }
+  :is(.source-list, .reference-list, .task-table), :is(.source-list, .reference-list, .task-table) > tbody { display: block; }
+  :is(.source-list, .reference-list, .task-table) > tr, :is(.source-list, .reference-list, .task-table) > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: 10px 0; border-bottom: 1px solid #dce6df; }
+  :is(.source-list, .reference-list, .task-table) > tr:has(> th), :is(.source-list, .reference-list, .task-table) > tbody > tr:has(> th) { display: none; }
+  :is(.source-list, .reference-list, .task-table) > tr > td, :is(.source-list, .reference-list, .task-table) > tbody > tr > td { border: 0; padding: 3px 0; }
+  :is(.source-list, .reference-list, .task-table) .action-list-controls { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 7px; }
+  :is(.source-list, .reference-list, .task-table) .action-list-controls > .quiet { margin: 0; }
 }
 #action-registry { overflow-x: auto; }
 .action-search-row { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
@@ -1782,3 +1782,18 @@ a.quiet[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: no
 .result-filter-popover button:hover, .result-filter-popover button:focus-visible, .result-filter-popover button[aria-expanded="true"], .result-filter-popover button[aria-pressed="true"] { background: #e3eee7; }
 .result-filter-popover label { display: grid; gap: 6px; padding: 4px; }
 @media(max-width:600px) { .result-filter-popover { grid-template-columns: minmax(0, 1fr); } #result-filter-categories { border-right: 0; border-bottom: 1px solid #dce6df; } }
+
+#workspace-menu { display: none; }
+@media (max-width: 600px) {
+  aside { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+  #workspace-menu { display: block; padding: 10px 14px; margin: 0; border: 1px solid #9ab7a8; background: #25453b; color: white; }
+  #workspace-menu[aria-expanded="false"] ~ :is(.sidebar-nav,.host-info) { display: none; }
+  aside .host-info, .sidebar-nav { grid-column: 1 / -1; margin: 0; }
+}
+
+@media (max-width: 700px) {
+  .task-table td[data-label]:not(:first-child) { display: grid; grid-template-columns: 84px minmax(0,1fr); align-items: center; }
+  .task-table td[data-label]:not(:first-child)::before { content: attr(data-label); color: #526c62; font-size: 12px; }
+  #task-list .task-table .action-list-controls > * { margin: 0; }
+  #task-list .task-table td { min-width: 0; }
+}

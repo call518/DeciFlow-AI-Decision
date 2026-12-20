@@ -5333,3 +5333,16 @@ test('Analysis popup fits small screens and centers on the available monitor',()
   vm.runInContext("handleOpenAnalysis('run',12)",context);
   for(const feature of ['width=736','height=520','left=-768','top=80','noopener'])assert.ok(features.split(',').includes(feature));
 });
+
+test('mobile navigation collapses on Escape and restores focus',()=>{
+  const {nodes}=workspace([]);
+  const menu=nodes.get('workspace-menu');
+  let focused=false;
+  menu.getAttribute=name=>menu.attributes[name];
+  menu.focus=()=>{focused=true;};
+  menu.onclick();
+  assert.equal(menu.attributes['aria-expanded'],'true');
+  nodes.get('workspace-nav').onkeydown({key:'Escape'});
+  assert.equal(menu.attributes['aria-expanded'],'false');
+  assert.ok(focused);
+});
