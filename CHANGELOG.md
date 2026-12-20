@@ -4,6 +4,26 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Release dates use UTC. Each release lists non-merge commits that changed
 files other than CHANGELOG.md, ordered by UTC author time, newest first.
 
+## [0.8.1](https://github.com/call518/DeciFlow-AI-Decision/compare/0.8.0...0.8.1) - 2026-12-20
+
+- ci: enforce uv lockfile consistency and add Chrome UI regression tests ([8f99275](https://github.com/call518/DeciFlow-AI-Decision/commit/8f9927546b8d39f3ca58113542452354aea9e878))
+- style(ui): refine Agree With All button and review status layout ([deaacb6](https://github.com/call518/DeciFlow-AI-Decision/commit/deaacb6bfc10cc921f30eab03815d666e263b2b2))
+- Update .gitignore for excluding reports directory ([a340d23](https://github.com/call518/DeciFlow-AI-Decision/commit/a340d23830d170e6b647cd52739297579e477573))
+- feat(phase-3-04): benchmark Laya stream latency through SQLite with simulated Action delays ([be31dc3](https://github.com/call518/DeciFlow-AI-Decision/commit/be31dc31a7c1c2ae630e33d7984029e93288aba8))
+- feat(phase-3-03): compare paired Criteria on labeled Laya cases ([35ac186](https://github.com/call518/DeciFlow-AI-Decision/commit/35ac18609b45b2fa1b922ec0db8a502229078410))
+- feat(phase-3-02): track human agreement and corrections separately from AI review flags ([f291e21](https://github.com/call518/DeciFlow-AI-Decision/commit/f291e214267a6c6465dca200e2a9fa6c603c4b70))
+- feat(phase-3-01): preview one Task sample and confirm a decision without Actions ([ae8670c](https://github.com/call518/DeciFlow-AI-Decision/commit/ae8670c95257d3647f50ebf5ceaaf09e13a4e07c))
+- perf(phase-2-04): batch latest run lookups and map active Tasks once ([664a03d](https://github.com/call518/DeciFlow-AI-Decision/commit/664a03d2511c2263565b9b6c2244f0336d6cc27c))
+- feat(phase-2-03): search and page through older Task runs ([5b5af04](https://github.com/call518/DeciFlow-AI-Decision/commit/5b5af049d096f104d0f14db92f2d092d8ce8c620))
+- feat(phase-2-02): filter Action outcomes and open failures from run totals ([37e2353](https://github.com/call518/DeciFlow-AI-Decision/commit/37e23533298c9cf3246aa865d80e2cefac978e98))
+- feat(phase-2-01): prevent stale Source, Criteria and Action saves ([42c725f](https://github.com/call518/DeciFlow-AI-Decision/commit/42c725f657b33939e5d842b2ce75af3fec90b8bd))
+- ci(phase-1-06): run UI regression tests on pushes and releases ([d8b4a62](https://github.com/call518/DeciFlow-AI-Decision/commit/d8b4a62fa01ed18f359f5c3cc7601d2903c81e89))
+- docs(phase-1-05): correct typed review and export API examples ([a2c1008](https://github.com/call518/DeciFlow-AI-Decision/commit/a2c10086006903f847a5d47297d18e9c899a7912))
+- fix(phase-1-04): preserve final Action errors and clarify environment readiness ([de266bf](https://github.com/call518/DeciFlow-AI-Decision/commit/de266bfc341c3091e33e0e098750505c5a3f97cd))
+- fix(phase-1-03): guard unsaved editor changes during navigation ([7aa05a8](https://github.com/call518/DeciFlow-AI-Decision/commit/7aa05a82751817df9c5f2f097c06cb57b4da518b))
+- fix(phase-1-02): preserve task focus on refresh and guide first runs ([c439731](https://github.com/call518/DeciFlow-AI-Decision/commit/c439731ac18490205a7b006a4cce237f46d5167d))
+- fix(phase-1-01): restore mobile navigation and wrap task controls ([8b35f36](https://github.com/call518/DeciFlow-AI-Decision/commit/8b35f36d459d64f5d144fbb60f1a4ca8115d3457))
+
 ## [0.8.0](https://github.com/call518/DeciFlow-AI-Decision/compare/0.7.9...0.8.0) - 2026-12-20
 
 - docs: showcase DeciFlow use cases, key features, and AI engine performance ([77e6acb](https://github.com/call518/DeciFlow-AI-Decision/commit/77e6acb2e756227c643392d35899881d0edb72af))
