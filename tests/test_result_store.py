@@ -159,6 +159,11 @@ async def test_paged_api_settings_reviews_export_and_archive(
             smaller = (await client.post(url + "/results", json={})).json()
             assert len(smaller["items"]) == 10
             sequence = smaller["items"][0]["sequence"]
+            agreement = await client.post(
+                url + "/review", json={"sequence": sequence, "agree": True}
+            )
+            assert agreement.json()["reviewerDecisions"] == {"category": "normal"}
+            assert agreement.json()["reviewedAt"]
             assert (
                 await client.post(
                     url + "/review",
@@ -754,4 +759,39 @@ def test_history_search_and_paging_with_equal_start_times(tmp_path: Path) -> Non
     assert [row["jobId"] for row in older] == [f"{i:032x}" for i in (1, 0)]
     assert store.history(task, 50, search="target") == older[1:]
     assert not store.history(task, 50, search="failed")
+    store.close()
+
+
+def test_human_review_pending_agreed_corrected(tmp_path: Path) -> None:
+    path = tmp_path / "reviews.db"
+    store = SQLiteResultStore(path)
+    run = snapshot()
+    key = run["jobId"]
+    store.create(key, run)
+    item = event(0)
+    item["result"]["decisions"]["urgency"] = {"type": "score", "score": 1.5}
+    store.append(key, item, run)
+    store.review(key, 1, "category", "normal")
+    assert store.page(key, {"human": "pending"}, 10)["items"]
+    saved = store.review(key, 1, None, "agree")
+    store.close()
+    store = SQLiteResultStore(path)
+    assert (
+        store.page(key, {"human": "agreed"}, 10)["items"][0]["result"]["reviewedAt"]
+        == saved["reviewedAt"]
+    )
+    assert not store.events(key, reviewed_only=True)
+    store.review(key, 1, "urgency", 0)
+    assert store.page(key, {"human": "corrected"}, 10)["items"]
+    with pytest.raises(ValueError, match="corrections"):
+        store.review(key, 1, None, "agree")
+    assert store.events(key, reviewed_only=True)
+    store.review(key, 1, "urgency", None)
+    store.review(key, 1, "category", None)
+    assert store.state(key)["summary"]["humanReview"] == {
+        "pending": 1,
+        "agreed": 0,
+        "corrected": 0,
+    }
+    assert not store.events(key, reviewed_only=True)
     store.close()

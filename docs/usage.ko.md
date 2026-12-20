@@ -78,7 +78,9 @@ Sample General System은 정상 동작(Normal), 복구 가능한 문제(Warning)
 ### 결과와 조작
 
 필터 메뉴, Show Decisions, 검토·호스트 컨트롤을 하나의 간결한 도구 모음에 배치합니다.
-필터 종류는 Search Text, Processing Status, Source, Host, Review Status 순서이며 처음에는 Search Text를 선택합니다.
+필터 종류는 Search Text, Decision, Processing Status, Action Status, Source, Host, Review Status, Human Review 순서이며 처음에는 Search Text를 선택합니다.
+
+**Human Review**는 판정 성공 건만 구분합니다. 일부만 동의하면 **Pending**, **Agree With All**로 전체 동의하면 **Agreed**, 하나라도 정정하면 **Corrected**입니다. 값을 지우면 해당 검토가 취소됩니다. 마지막 검토 시각은 UTC로 저장합니다. **Needs Review**는 그대로 유지되며 **Export Reviewed JSON**에는 정정 건만 포함됩니다.
 
 - 하나의 필터 메뉴를 열고 종류에 마우스를 올리거나 클릭하면 하위 선택지가 표시됩니다. 값을 선택하면 필터를 적용하고 메뉴를 닫습니다. Search Text는 검색창을 표시하며 Enter로 적용·닫기가 가능합니다. 바깥 클릭과 Escape도 메뉴를 닫습니다.
 - 위·아래 방향키로 종류·값을 이동하고 오른쪽·왼쪽 방향키로 단계 사이를 이동합니다. 좁은 화면에서는 하위 선택지를 종류 목록 아래에 표시합니다. 종류만 바꾸면 결과를 새로 조회하지 않으며 기존 조건도 유지합니다. 여러 조건은 AND로 적용하며 도구 아래의 작은 버튼으로 표시합니다.

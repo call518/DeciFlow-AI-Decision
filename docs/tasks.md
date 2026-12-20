@@ -115,7 +115,7 @@ All endpoints require a trusted file-access UI Origin:
 | `POST /api/jobs/<jobId>` | Inspect live or archived run |
 | `POST /api/jobs/<jobId>/events` | Replay/follow NDJSON results |
 | `POST /api/jobs/<jobId>/results` | Query a filtered result page and run aggregates |
-| `POST /api/jobs/<jobId>/review` | Submit `{"sequence":12,"question":"category","value":"warning"}`. Use a null value to clear the correction. |
+| `POST /api/jobs/<jobId>/review` | Submit `{"sequence":12,"question":"category","value":"warning"}`. Use a null value to clear the correction. Send `{"sequence":12,"agree":true}` to agree with all answers after clearing corrections. |
 | `POST /api/jobs/<jobId>/export` | Export All JSON for the selected run |
 | `POST /api/jobs/<jobId>/export-reviewed` | Export Reviewed JSON, only records with a Choice, Score, or Noul correction that differs from the AI answer |
 

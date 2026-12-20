@@ -1842,12 +1842,21 @@ async def handle_result_page(request: Request) -> Response:
         if operation == "review":
             sequence = body.get("sequence")
             question = body.get("question")
-            if type(sequence) is not int or not isinstance(question, str):
+            agree = body.get("agree") is True
+            if (
+                type(sequence) is not int
+                or (not agree and not isinstance(question, str))
+                or (agree and ("question" in body or "value" in body))
+            ):
                 raise TypeError("Invalid reviewer decision or result cursor.")
-            await anyio.to_thread.run_sync(
-                store.review, identity, sequence, question, body.get("value")
+            saved = await anyio.to_thread.run_sync(
+                store.review,
+                identity,
+                sequence,
+                question,
+                "agree" if agree else body.get("value"),
             )
-            return _json(200, {"saved": True})
+            return _json(200, {"saved": True, **saved})
         state = await anyio.to_thread.run_sync(store.state, identity)
         if job is not None:
             state["snapshot"] = job.snapshot()

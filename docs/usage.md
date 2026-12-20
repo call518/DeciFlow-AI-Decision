@@ -86,8 +86,10 @@ against representative logs before relying on the categories.
 ### Results and controls
 
 The filter menu, Show Decisions, and review/host controls share a compact toolbar.
-Filter types appear in this order: Search Text, Processing Status, Source, Host, Review Status.
+Filter types appear in this order: Search Text, Decision, Processing Status, Action Status, Source, Host, Review Status, Human Review.
 Search Text is selected initially.
+
+**Human Review** groups successful results. **Pending** includes partial agreement. **Agree With All** accepts all saved answers at once. **Corrected** requires at least one changed answer. Clear a field to undo that review. The latest review time is stored in UTC. **Needs Review** stays independent. **Export Reviewed JSON** includes only corrections.
 
 - Open the single filter menu, then hover over or click a filter type to show its choices. Selecting a value applies it and closes the menu. Search Text opens a text field; Enter applies the search and closes it. Outside clicks and Escape close the menu.
 - Use Up/Down to navigate categories or values and Right/Left to move between levels. On narrow screens, the choices appear below the categories. Switching types preserves applied conditions and does not refresh results.

@@ -3,7 +3,7 @@ import { readEvents } from './stream.js';
 const $ = id => document.getElementById(id);
 const runStateBadge=$('run-state');
 const routeOpeners = new Map();
-const resultFilterLabels={'processing-filter':'Processing Status','action-filter':'Action Status','source-filter':'Source','host-filter':'Host','log-search':'Search Text','decision-filter':'Decision','review-filter':'Review Status'};
+const resultFilterLabels={'processing-filter':'Processing Status','action-filter':'Action Status','source-filter':'Source','host-filter':'Host','log-search':'Search Text','decision-filter':'Decision','review-filter':'Review Status','human-filter':'Human Review'};
 let decisionFilterSelection='';
 let resultFilterSignature='';
 let resultFilterOptionsSignature='';
@@ -167,34 +167,63 @@ function renderDecisionCard(id,definition,answer,result) {
   if(kind==='choice' && assessment.uncertain===null)detailRow.append(element('span','Not Assessed','decision-uncertainty'));
   return card;
 }
-function renderDecisionReview(result,jsonView,jsonText) {
+function humanReview(result) {
+  if(hasReviewerChange(result))return 'corrected';
+  const keys=Object.keys(result.decisions || {});
+  return keys.length && keys.every(id=>Object.hasOwn(result.reviewerDecisions || {},id))?'agreed':'pending';
+}
+function renderDecisionReview(result,jsonView,jsonText,review) {
   const container=element('div','','decision-reviews');
   const definitions=resultDecisionDefinitions(result);
+  const status=element('span','','caption');
+  const agree=element('button','Agree With All','quiet');agree.type='button';
+  const inputs=new Map();
+  function update(){
+    const state=humanReview(result);
+    status.textContent=titleLabel(state)+(result.reviewedAt?' · '+result.reviewedAt:'');
+    agree.disabled=state!=='pending' || !inputs.size;
+    for(const [id,input] of inputs){input.value=result.reviewerDecisions?.[id] ?? '';input.disabled=false;}
+  }
+  async function save(change){
+    const view=pagedView;
+    agree.disabled=true;
+    for(const input of inputs.values())input.disabled=true;
+    try{
+      if(view){
+        const body={sequence:resultCursors.get(result),...change};
+        const response=await fetch('/api/jobs/'+view.id+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+        const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
+        if(view!==pagedView)return;
+        result.reviewerDecisions=data.reviewerDecisions;
+        result.reviewedAt=data.reviewedAt;
+      }else{
+        result.reviewerDecisions ||= {};
+        if(change.agree)for(const [id,answer] of Object.entries(result.decisions))result.reviewerDecisions[id]=decisionScalar(answer);
+        else if(change.value===null)delete result.reviewerDecisions[change.question];
+        else result.reviewerDecisions[change.question]=change.value;
+      }
+      if(jsonView.open)jsonText.textContent=JSON.stringify(orderedResult(result),null,2);
+    }catch(error){handleMessage('message',error.message,true);return;}
+    finally{update();}
+    if(view){
+      try{await handleRefreshResults(true);}catch(error){handleMessage('message','Review saved. Refresh failed. '+error.message,true);}
+    }else render();
+  }
+  agree.onclick=()=>save({agree:true});
   for(const [id,q] of Object.entries(definitions)) {
     const label=element('label',`Reviewer ${q.label} (${titleLabel(q.type)}): `,'reviewer-category');
     const input=element(q.type==='choice'?'select':'input','','correction');input.setAttribute('aria-label',`Reviewer ${q.label}`);
     if(q.type==='choice') {input.append(new Option('Not Reviewed',''));for(const key of Object.keys(q.criteria))input.append(new Option(titleLabel(key),key));}
     else {input.type='number';input.min='0';input.max=String(q.type==='noul'?1:q.criteria.length-1);input.step='any';input.placeholder='Not reviewed';}
-    const previous=()=>result.reviewerDecisions?.[id];
-    input.value=previous() ?? '';
-    input.onchange=async()=>{
-      const old=previous();const value=input.value===''?null:q.type==='choice'?input.value:Number(input.value);
-      if(!input.checkValidity?.() && input.checkValidity){input.reportValidity();return;}
-      input.disabled=true;
-      try {
-        if(pagedView) {
-          const body={sequence:resultCursors.get(result),question:id,value};
-          const response=await fetch(`/api/jobs/${activeJobId}/review`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-          const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
-        }
-        result.reviewerDecisions ||= {};if(value===null)delete result.reviewerDecisions[id];else result.reviewerDecisions[id]=value;
-        if(jsonView.open)jsonText.textContent=JSON.stringify(orderedResult(result),null,2);
-      }catch(error){input.value=old ?? '';handleMessage('message',error.message,true);}
-      finally{input.disabled=false;}
+    inputs.set(id,input);
+    input.onchange=()=>{
+      if(input.checkValidity && !input.checkValidity()){input.reportValidity();return;}
+      return save({question:id,value:input.value===''?null:q.type==='choice'?input.value:Number(input.value)});
     };
     label.append(input);container.append(label);
   }
-  return container;
+  review.append(element('summary','Review'),container,status,agree);
+  update();
 }
 
 let referencesRequest = 0;
@@ -2313,7 +2342,7 @@ function updateResultStatistics(incremental = true) {
   if (!incremental || statisticsResults !== results || statisticsCursor > completionOrder.length) {
     resultStatistics = {
       total: 0, failed: 0, truncated: 0, review: 0, processingMs: 0,
-      actionSuccess: 0, actionFailed: 0, processingTimes:new Map(),
+      humanReview:{pending:0,agreed:0,corrected:0}, actionSuccess: 0, actionFailed: 0, processingTimes:new Map(),
       decisionGroups:{}, hosts: new Map(), sources: new Map(),
     };
     statisticsCursor = 0;
@@ -2351,6 +2380,7 @@ function addResultStatistics(result) {
   const stats = resultStatistics;
   addDecisionStatistics(stats,result);
   stats.total++;
+  if(!result.error)stats.humanReview[humanReview(result)]++;
   delete stats.processingPercentiles;
   const duration=result.elapsedMs || 0;
   stats.processingMs += duration;
@@ -2448,7 +2478,9 @@ function matchesResultFilters(result, includeDecision=true) {
   const processing=$('processing-filter').value || 'all',review=$('review-filter').value || 'all';
   const source=$('source-filter').value || 'all',host=$('host-filter').value || 'all';
   const action=$('action-filter').value || 'all', execution=result.actionExecution;
-  return (action==='all' || (action==='interrupted'?execution?.interrupted:(execution?.status ?? 'none')===action))
+  const human=$('human-filter').value || 'all';
+  return (human==='all' || (!result.error && humanReview(result)===human))
+    && (action==='all' || (action==='interrupted'?execution?.interrupted:(execution?.status ?? 'none')===action))
     && (review==='all' || (review==='needs-review'?needsReview(result):!result.error && !needsReview(result)))
     && (processing==='all' || (processing==='failed'?Boolean(result.error):!result.error))
     && result.input.toLowerCase().includes($('log-search').value.toLowerCase())
@@ -2749,9 +2781,10 @@ function render(updateList = true, incremental = false) {
   const source = $('source-filter').value || 'all';
   const host = $('host-filter').value || 'all';
   const action = $('action-filter').value || 'all';
-  const filterKey = JSON.stringify([review, processing, action, search, source, host, $('decision-filter').value]);
+  const human=$('human-filter').value || 'all';
+  const filterKey = JSON.stringify([review, processing, action, human, search, source, host, $('decision-filter').value]);
   let visible = order;
-  if (!pagedView && (review !== 'all' || action !== 'all' || processing !== 'all' || search || source !== 'all' || host !== 'all' || selectedDecisionFilter())) {
+  if (!pagedView && (review !== 'all' || human !== 'all' || action !== 'all' || processing !== 'all' || search || source !== 'all' || host !== 'all' || selectedDecisionFilter())) {
     if (!incremental || filteredResults?.order !== order || filteredResults.key !== filterKey) {
       filteredResults = {order, key: filterKey, cursor: 0, indices: []};
     }
@@ -2865,7 +2898,7 @@ function render(updateList = true, incremental = false) {
     response.view.ontoggle=()=>{responseToggle();if(response.view.open)response.text.textContent=JSON.stringify(responseMessage(result),null,2);};
     row.append(response.view);
     if (!result.error) {
-      const review=element('details','','result-disclosure review-decisions');review.append(element('summary','Review'),renderDecisionReview(result,jsonView,jsonText));handleResultDisclosure(review,result,'review');row.append(review);
+      const review=element('details','','result-disclosure review-decisions');renderDecisionReview(result,jsonView,jsonText,review);handleResultDisclosure(review,result,'review');row.append(review);
     }
     row.append(jsonView);
     renderedRows.set(result, row); rows.push(row);
@@ -3041,6 +3074,11 @@ async function handleProcessing(job) {
   }
 }
 function renderReviewFilter(stats) {
+  const human=$('human-filter'),current=human.value || 'all';
+  if(stats.humanReview){
+    human.replaceChildren(new Option('All Results','all'),...['pending','agreed','corrected'].map(key=>new Option(titleLabel(key)+' ('+stats.humanReview[key].toLocaleString('en-US')+')',key)));
+    human.value=current;
+  }
   const select=$('review-filter'),selected=select.value || 'all';
   const entries=[['all','All Results',stats.total],['needs-review','Needs Review',stats.review],['no-review','No Review Needed',stats.total-stats.failed-stats.review]];
   select.replaceChildren(...entries.map(([value,label,count])=>new Option(`${label} (${count.toLocaleString('en-US')})`,value)));
@@ -3115,7 +3153,7 @@ function renderResultFilterMenu() {
   const selected=$('result-filter-type').value || 'log-search';
   $('result-filter-summary').textContent=resultFilterLabels[selected] || 'Search Text';
   if(!resultFilterCategories.size){
-    for(const id of ['log-search','decision-filter','processing-filter','action-filter','source-filter','host-filter','review-filter']){
+    for(const id of ['log-search','decision-filter','processing-filter','action-filter','source-filter','host-filter','review-filter','human-filter']){
       const button=element('button',`${resultFilterLabels[id]} ›`,'result-filter-category');button.type='button';
       button.setAttribute('data-filter-type',id);button.setAttribute('aria-controls','result-filter-options');
       button.onfocus=button.onmouseenter=button.onclick=()=>{$('result-filter-type').value=id;renderResultFilters();};
@@ -3194,6 +3232,7 @@ function handleResultFilter() {
 $('processing-filter').onchange=handleResultFilter;
 $('action-filter').onchange=handleResultFilter;
 $('review-filter').onchange=handleResultFilter;
+$('human-filter').onchange=handleResultFilter;
 $('decision-filter').onchange=handleResultFilter;
 let resultSearchTimer;
 $('result-filter-type').onchange=()=>{renderResultFilters();handleSyncRunRoute();};
@@ -3367,7 +3406,7 @@ $('results-settings-form').onsubmit=async event=>{
   }catch(error){handleMessage('results-settings-message',error.message,true);}
   finally{$('save-results-settings').disabled=false;}
 };
-const routeFilters={'review':'review-filter','processing':'processing-filter','action':'action-filter','host':'host-filter','source':'source-filter','search':'log-search','decisionValue':'decision-filter'};
+const routeFilters={'human':'human-filter','review':'review-filter','processing':'processing-filter','action':'action-filter','host':'host-filter','source':'source-filter','search':'log-search','decisionValue':'decision-filter'};
 function handleSyncRunRoute(poll=false) {
   if(poll && routeLocation()==='/')return;
   if(!globalThis.history?.pushState || !pagedView || pagedView.restoringRoute || currentView!=='main')return;
@@ -3404,7 +3443,7 @@ async function handleRefreshResults(reset=false,poll=false) {
   const revision=++view.revision;
   const held=poll && (page>0 || updatesPaused);
   const after=!reset && poll && !held ? view.sequence : null;
-  const body={action:$('action-filter').value || 'all',processing:$('processing-filter').value || 'all',review:$('review-filter').value,
+  const body={human:$('human-filter').value || 'all',action:$('action-filter').value || 'all',processing:$('processing-filter').value || 'all',review:$('review-filter').value,
     host:$('host-filter').value || 'all',source:$('source-filter').value || 'all',
     search:$('log-search').value,onlySummary:held};
   const decisionFilter=selectedDecisionFilter();
@@ -3422,7 +3461,10 @@ async function handleRefreshResults(reset=false,poll=false) {
   runHosts=snapshot.hosts || [];runSourcePatterns=[...view.summary.sources.keys()];
   if(data.items){
     const previous=new Map(view.items.map(item=>[item.sequence,item]));
-    let items=data.items.map(item=>previous.get(item.sequence) || item);
+    const items=data.items.map(item=>{
+      const old=previous.get(item.sequence);
+      return old && old.result.reviewedAt===item.result.reviewedAt ? old : item;
+    });
     const previousSequence=engineRunSequences.get(view.id);
     if(previousSequence!==undefined){
       const latest=items.find(item=>item.sequence>previousSequence && (item.result.engineConnection || !item.result.error));
@@ -3496,7 +3538,7 @@ async function handlePagedProcessing(job) {
   pagedView={id:job.jobId,items:[],cursors:[null],sequence:0,through:null,hasNext:false,snapshotTotal:0,revision:0,restoringRoute:true};
   page=0;updatesPaused=false;results=[];completionOrder=[];pausedOrder=[];displayedOrder=[];
   statisticsResults=undefined;filteredResults=undefined;renderedRows.clear();renderedPage=null;
-  $('action-filter').value='all';$('processing-filter').value='all';$('review-filter').value='all';$('source-filter').value='all';$('host-filter').value='all';$('log-search').value='';
+  $('human-filter').value='all';$('action-filter').value='all';$('processing-filter').value='all';$('review-filter').value='all';$('source-filter').value='all';$('host-filter').value='all';$('log-search').value='';
   try{
     await handleLoadResultSettings();await handleRefreshResults(true);
     if(globalThis.history?.pushState && requestedRoute.includes('?'))await handleApplyRunRoute(requestedRoute);

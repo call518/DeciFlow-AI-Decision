@@ -109,7 +109,7 @@ JSON 내보내기에 포함합니다.
 | `POST /api/jobs/<jobId>` | 현재·보관 실행 조회 |
 | `POST /api/jobs/<jobId>/events` | NDJSON 결과 재생·수신 |
 | `POST /api/jobs/<jobId>/results` | 필터 결과 페이지와 실행 전체 집계 조회 |
-| `POST /api/jobs/<jobId>/review` | `{"sequence":12,"question":"category","value":"warning"}` 형태로 정정합니다. value가 null이면 정정을 취소합니다. |
+| `POST /api/jobs/<jobId>/review` | `{"sequence":12,"question":"category","value":"warning"}` 형태로 정정합니다. value가 null이면 정정을 취소합니다. 정정한 값을 모두 지운 뒤 `{"sequence":12,"agree":true}`로 전체 동의합니다. |
 | `POST /api/jobs/<jobId>/export` | 선택한 실행의 Export All JSON |
 | `POST /api/jobs/<jobId>/export-reviewed` | Choice·Score·Noul 중 하나라도 AI 값과 다른 정정이 있는 결과만 Export Reviewed JSON |
 

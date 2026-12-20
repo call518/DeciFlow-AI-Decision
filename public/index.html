@@ -46,6 +46,7 @@
           <option value="source-filter">Source</option>
           <option value="host-filter">Host</option>
           <option value="review-filter">Review Status</option>
+          <option value="human-filter">Human Review</option>
         </select>
         <details id="result-filter-menu" class="result-filter-menu">
           <summary id="result-filter-summary">Search Text</summary>
@@ -57,6 +58,7 @@
         <div id="result-filter-state" class="result-filter-value" hidden>
           <select id="action-filter" aria-label="Action Status" hidden><option value="all">All Actions</option><option value="success">Successful</option><option value="failed">Failed (Including Interrupted)</option><option value="interrupted">Interrupted</option><option value="none">No Action Recorded</option></select>
           <select id="processing-filter" aria-label="Processing Status" hidden><option value="all">All Statuses</option><option value="successful">Successful</option><option value="failed">Failed</option></select>
+          <select id="human-filter" aria-label="Human Review" hidden><option value="all">All Results</option><option value="pending">Pending</option><option value="agreed">Agreed</option><option value="corrected">Corrected</option></select>
           <select id="review-filter" aria-label="Review Status" hidden><option value="all">All Results (0)</option><option value="needs-review">Needs Review (0)</option><option value="no-review">No Review Needed (0)</option></select>
           <input id="log-search" type="search" aria-label="Search Text" placeholder="Contains text…" title="Case-insensitive literal search in original input text">
           <select id="decision-filter" aria-label="Decision Filter" hidden><option value="all">All Decision Values</option></select>

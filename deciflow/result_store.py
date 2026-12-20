@@ -29,6 +29,11 @@ from deciflow.decisions import (
 )
 from deciflow.result_payload import compact_result
 
+# A matching subset is still pending until every decision has been checked.
+AGREED = """(e.changed=0 AND e.reviews IS NOT NULL AND e.reviews<>'{}'
+    AND (SELECT count(*) FROM json_each(e.reviews)) =
+        (SELECT count(*) FROM json_each(e.payload,'$.result.decisions')))"""
+
 
 def empty_summary() -> Result:
     """Return aggregates whose size depends on hosts/sources, not result count."""
@@ -187,9 +192,9 @@ class ResultRepository(Protocol):
         self,
         run_id: str,
         sequence: int,
-        question: str,
+        question: str | None,
         value: object,
-    ) -> None: ...
+    ) -> Result: ...
     def events(
         self, run_id: str, after: int = 0, *, reviewed_only: bool = False
     ) -> list[tuple[int, str]]: ...
@@ -229,6 +234,8 @@ class SQLiteResultStore:
             CREATE INDEX IF NOT EXISTS non_result_sequence
                 ON events(run_id, sequence) WHERE kind<>'result';
             CREATE INDEX IF NOT EXISTS result_host ON events(run_id,host,sequence);
+            CREATE INDEX IF NOT EXISTS human_reviews ON events(run_id,sequence)
+                WHERE kind='result' AND failed=0 AND reviews IS NOT NULL;
             CREATE INDEX IF NOT EXISTS reviewed_changes ON events(run_id,sequence)
                 WHERE kind='result' AND failed=0 AND changed=1;
             CREATE TABLE IF NOT EXISTS sources (
@@ -672,6 +679,16 @@ class SQLiteResultStore:
                     run_id,
                 ),
             ).fetchone()
+            agreed, corrected = connection.execute(
+                f"SELECT count(*) FILTER (WHERE {AGREED}), count(*) FILTER (WHERE e.changed=1) "
+                "FROM events e WHERE e.run_id=? AND e.kind='result' AND e.failed=0 AND e.reviews IS NOT NULL",
+                (run_id,),
+            ).fetchone()
+            stats["humanReview"] = {
+                "pending": total - stats["failed"] - agreed - corrected,
+                "agreed": agreed,
+                "corrected": corrected,
+            }
             stats["processingPercentiles"] = dict(values)
             return {
                 "snapshot": json.loads(row["snapshot"]),
@@ -763,6 +780,18 @@ class SQLiteResultStore:
         elif action != "all":
             where.append(f"{status}=?")
             params.append(action)
+        human = filters.get("human", "all")
+        if human not in ("all", "pending", "agreed", "corrected"):
+            raise ValueError("Invalid human review filter.")
+        if human != "all":
+            where.append("e.failed=0")
+            where.append(
+                {
+                    "agreed": AGREED,
+                    "pending": f"(e.changed=0 AND NOT {AGREED})",
+                    "corrected": "e.changed=1",
+                }[human]
+            )
         review = filters.get("review", "all")
         if review != "all":
             if review not in {"needs-review", "no-review"}:
@@ -870,9 +899,9 @@ class SQLiteResultStore:
         self,
         run_id: str,
         sequence: int,
-        question: str,
+        question: str | None,
         value: object,
-    ) -> None:
+    ) -> Result:
         """Save typed human corrections without changing original model answers."""
         if type(sequence) is not int:
             raise ValueError("Invalid result cursor.")
@@ -885,11 +914,21 @@ class SQLiteResultStore:
             if row is None:
                 raise ValueError("Result not found or classification failed.")
             result = self._expand(run_id, json.loads(row["payload"])["result"])
-            definition = result.get("decisionDefinitions", {}).get(question)
-            if definition is None:
+            answers = result_answers(result)
+            reviews = json.loads(row["reviews"] or "{}")
+            if question is None:
+                if not answers or value != "agree":
+                    raise ValueError("Invalid review operation.")
+                if any(v != answer_value(answers[k]) for k, v in reviews.items()):
+                    raise ValueError("Clear existing corrections before agreeing.")
+                reviews = {key: answer_value(answer) for key, answer in answers.items()}
+            elif question not in answers or question not in result_definitions(result):
                 raise ValueError("Unknown decision.")
-            kind = definition["type"]
-            if value is not None:
+            elif value is None:
+                reviews.pop(question, None)
+            else:
+                definition = result_definitions(result)[question]
+                kind = definition["type"]
                 valid = (
                     isinstance(value, str) and value in definition["criteria"]
                     if kind == "choice"
@@ -901,18 +940,22 @@ class SQLiteResultStore:
                 )
                 if not valid:
                     raise ValueError("Invalid reviewer decision value.")
-            reviews = json.loads(row["reviews"] or "{}")
-            if value is None:
-                reviews.pop(question, None)
-            else:
                 reviews[question] = value
             changed = any(
                 v != answer_value(result["decisions"][k]) for k, v in reviews.items()
             )
+            stamp = datetime.now(UTC).isoformat() if reviews else None
             connection.execute(
-                "UPDATE events SET reviews=?,changed=? WHERE run_id=? AND sequence=?",
-                (json.dumps(reviews), int(changed), run_id, sequence),
+                "UPDATE events SET reviews=?,changed=?,payload=json_set(payload,'$.result.reviewedAt',?) WHERE run_id=? AND sequence=?",
+                (
+                    json.dumps(reviews) if reviews else None,
+                    int(changed),
+                    stamp,
+                    run_id,
+                    sequence,
+                ),
             )
+            return {"reviewerDecisions": reviews, "reviewedAt": stamp}
 
     def events(
         self, run_id: str, after: int = 0, *, reviewed_only: bool = False
