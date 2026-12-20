@@ -11,6 +11,7 @@ from deciflow.classifier import Result
 from deciflow.config import Engine
 from deciflow.profiles import GENERAL_PROFILE_ID, get_profile
 from scripts.evaluate_laya import (
+    benchmark,
     compare_criteria,
     comparison_profile,
     evaluate,
@@ -133,3 +134,30 @@ async def test_compare_paired_criteria(
     )
     with pytest.raises(ValueError, match="category"):
         comparison_profile(path)
+
+
+@pytest.mark.anyio
+async def test_benchmark_real_stream_and_temporary_sqlite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def classify(text: str, *args: object) -> Result:
+        if text == "bad":
+            raise ValueError("rejected")
+        return {"decisions": {}}
+
+    monkeypatch.setattr("scripts.evaluate_laya.classify_log", classify)
+    engine = Engine("laya", "http://test", "", "english", 30)
+    cases = [{"input": s, "expected": "normal"} for s in ["first", "ok", "bad"]]
+    for delay in (0, 5):
+        report = await benchmark(engine, cases, delay)
+        assert report["first"]["total"] == 1
+        rest = report["subsequent"]
+        assert rest["total"] == 2 and rest["failed"] == 1
+        assert rest["successfulPerSecond"] > 0
+        if delay:
+            assert rest["simulatedAction"]["medianMs"] >= 4
+        else:
+            assert rest["simulatedAction"] is None
+        assert rest["throughCommit"]["p95Ms"] > 0
+    with pytest.raises(ValueError, match="Laya"):
+        await benchmark(Engine("jev", "", "", "jev", 30), cases, 1)

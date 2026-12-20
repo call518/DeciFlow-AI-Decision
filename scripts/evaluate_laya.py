@@ -3,14 +3,20 @@
 import argparse
 import asyncio
 import json
+from collections.abc import AsyncGenerator
+from contextlib import closing
 from dataclasses import replace
 from datetime import UTC, datetime
+from math import ceil
 from pathlib import Path
+from statistics import median
+from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import httpx
 from dotenv import load_dotenv
 
-from deciflow.classifier import DecisionError, Result, classify_log
+from deciflow.classifier import DecisionError, Result, classify_log, classify_stream
 from deciflow.config import Engine, get_engine
 from deciflow.paths import resolve_env_path
 from deciflow.profiles import (
@@ -19,6 +25,7 @@ from deciflow.profiles import (
     use_profile_snapshot,
     validate_profiles,
 )
+from deciflow.result_store import SQLiteResultStore
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,10 +126,117 @@ async def compare_criteria(
     }
 
 
+def distribution(samples: list[float]) -> Result | None:
+    """Return median and nearest-rank P95 in milliseconds when samples exist."""
+    if not samples:
+        return None
+    return {
+        "medianMs": median(samples),
+        "p95Ms": sorted(samples)[ceil(len(samples) * 0.95) - 1],
+    }
+
+
+async def benchmark(
+    engine: Engine, cases: list[dict[str, str]], delay_ms: int
+) -> Result:
+    """Time the first case separately, then stream the rest to temporary SQLite."""
+    if engine.name != "laya":
+        raise ValueError("Benchmark requires Laya.")
+    if len(cases) < 2 or delay_ms < 0:
+        raise ValueError("Use at least two cases and a nonnegative Action delay.")
+    concurrency = min(engine.concurrency, 2)
+    snapshot = {
+        "jobId": "benchmark",
+        "startedAt": datetime.now(UTC).isoformat(),
+        "settings": {"mode": "batch"},
+        "state": "running",
+    }
+    async with httpx.AsyncClient(timeout=engine.timeout) as client:
+
+        async def classify(record: Result) -> Result:
+            return await classify_log(
+                record["input"], engine, client, record["profile"]
+            )
+
+        async def general(text: str) -> Result:
+            return await classify_log(text, engine, client)
+
+        async def records(batch: list[dict[str, str]]) -> AsyncGenerator[Result, None]:
+            for case in batch:
+                yield {
+                    "input": case["input"],
+                    "profile": case.get("profile", GENERAL_PROFILE_ID),
+                    "started": perf_counter(),
+                }
+
+        async def measure(batch: list[dict[str, str]]) -> Result:
+            classification = []
+            delivery = []
+            actions = []
+            errors = []
+            start = perf_counter()
+            async for index, result in classify_stream(
+                records(batch), general, concurrency, classify_record=classify
+            ):
+                admitted = result.pop("started")
+                classification.append(result["elapsedMs"])
+                if result.get("error"):
+                    errors.append({"index": index, "error": result["error"]})
+                elif delay_ms:
+                    action_start = perf_counter()
+                    await asyncio.sleep(delay_ms / 1000)
+                    actions.append((perf_counter() - action_start) * 1000)
+                await asyncio.to_thread(
+                    store.append,
+                    "benchmark",
+                    {"type": "result", "index": index, "result": result},
+                    snapshot,
+                )
+                delivery.append((perf_counter() - admitted) * 1000)
+            elapsed = perf_counter() - start
+            return {
+                "total": len(batch),
+                "failed": len(errors),
+                "errors": errors,
+                "wallMs": elapsed * 1000,
+                "successfulPerSecond": (len(batch) - len(errors)) / elapsed,
+                "classification": distribution(classification),
+                "simulatedAction": distribution(actions),
+                "throughCommit": distribution(delivery),
+            }
+
+        with (
+            TemporaryDirectory() as root,
+            closing(SQLiteResultStore(Path(root) / "benchmark.db")) as store,
+        ):
+            store.create("benchmark", snapshot)
+            first = await measure(cases[:1])
+            subsequent = await measure(cases[1:])
+    return {
+        "model": engine.model,
+        "concurrency": concurrency,
+        "actionDelayMs": delay_ms,
+        "inputBytes": [len(case["input"].encode()) for case in cases],
+        "questionCounts": [
+            len(PROFILES[case.get("profile", GENERAL_PROFILE_ID)]["questions"])
+            for case in cases
+        ],
+        "first": first,
+        "subsequent": subsequent,
+    }
+
+
 def main() -> None:
     """Write a live evaluation report without modifying application settings."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--benchmark",
+        type=int,
+        metavar="ACTION_MS",
+        help="Compare no Action with a positive simulated delay in milliseconds (two passes).",
+    )
+    modes.add_argument(
         "--compare-criteria",
         nargs=2,
         type=Path,
@@ -156,6 +270,10 @@ def main() -> None:
         for case in cases
     ):
         parser.error("Cases require log text, a valid expected category and profile.")
+    if args.benchmark is not None and (args.benchmark <= 0 or len(cases) < 2):
+        parser.error(
+            "Benchmark requires a positive Action delay and at least two cases."
+        )
     profiles = None
     if args.compare_criteria:
         try:
@@ -166,6 +284,14 @@ def main() -> None:
     for model in args.model or [engine.model]:
         selected = replace(engine, model=model)
         _ = selected.head_tokens
+        if args.benchmark is not None:
+            for delay in (0, args.benchmark):
+                timing = asyncio.run(benchmark(selected, cases, delay))
+                reports.append(timing)
+                print(
+                    f"{model} ({delay} ms): {timing['subsequent']['successfulPerSecond']:.2f} successful/s after first"
+                )
+            continue
         if profiles:
             comparison = asyncio.run(
                 compare_criteria(selected, cases, profiles[0], profiles[1])

@@ -89,6 +89,14 @@ The script does not measure urgency or ticket-probability accuracy and refuses J
 
 Append `--compare-criteria before.json after.json` to evaluate the same cases twice per model. Use two single-profile JSON files shaped like `deciflow/profiles/general.json` with the same five category IDs. These definitions override case profiles. Compare the `before` and `after` confusion matrices, failures and truncations. `improved` and `regressed` list one-based case numbers where correctness changed. Reports contain input and Criteria text. Keep them private.
 
+### Measure Processing Time
+
+Append `--benchmark 25` to the evaluation command for two Laya passes on the same cases, first without an Action and then with a simulated 25 ms delay per successful decision. Choose this mode separately from Criteria comparison. No registered Action runs.
+
+- `first` isolates the first request of each pass. The server may already be warm.
+- `subsequent` reports successful completions per wall second, failures and median/P95 milliseconds for classification, simulated delay and input admission through temporary SQLite commit. Timing includes failed classifications.
+- Use at least two cases. Keep the model, device, language and chunk contents fixed. Source reads, real delivery and browser rendering are excluded.
+
 ### Run an evaluation
 
 Set `DECISION_ENGINE=laya` and choose `LAYA_MODEL` in `.env`. The model must be
@@ -114,7 +122,7 @@ Local Python:
 uv run python -m scripts.evaluate_laya --output /tmp/laya-validation.json
 ```
 
-- By default, the evaluator uses [36 synthetic cases across five profiles](../tests/fixtures/log_evaluation.json) and caps concurrent requests at two. It uses the bundled profile definitions in [`deciflow/profiles/`](../deciflow/profiles/), not profiles edited and saved through the UI.
+- By default, the evaluator uses [31 synthetic cases across four profiles](../tests/fixtures/log_evaluation.json) and caps concurrent requests at two. It uses the bundled profile definitions in [`deciflow/profiles/`](../deciflow/profiles/), not profiles edited and saved through the UI.
 - For UI-edited criteria, put the labeled logs in a UTF-8 file, register a Local File Source, and run a Batch Task with that criteria profile. Inspect its results in Main.
 
 To compare prepared models, repeat `--model` (append these options to the chosen command):

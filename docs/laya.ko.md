@@ -89,6 +89,14 @@ DeciFlow는 모델 학습·확률 보정·네이티브 추론 배치·실제 서
 
 명령에 `--compare-criteria before.json after.json`을 추가하면 동일 표본을 모델별로 두 번 평가합니다. `deciflow/profiles/general.json`과 같은 형식으로 범주 ID 5개가 동일한 단일 프로필 파일 두 개를 준비합니다. 각 사례의 프로필 대신 이 파일을 사용합니다. `before`와 `after`의 혼동표·실패·잘림 건수를 비교하세요. `improved`와 `regressed`는 정답 여부가 바뀐 사례 번호이며 1부터 시작합니다. 보고서에는 입력과 Criteria 원문이 있으므로 비공개로 보관하세요.
 
+### 처리 시간 측정
+
+평가 명령에 `--benchmark 25`를 추가하면 같은 사례로 Laya를 두 번 실행합니다. 첫 회는 Action 없이 처리하고 두 번째는 판정 성공마다 25ms 지연을 모의 적용합니다. Criteria 비교와 별도로 선택합니다. 등록된 Action은 실행하지 않습니다.
+
+- `first`는 각 회차 첫 요청입니다. 서버는 이미 준비된 상태일 수 있습니다.
+- `subsequent`는 이후 요청의 실제 경과 시간 기준 초당 성공 수, 실패 수와 판정·모의 지연·입력부터 임시 SQLite 저장까지의 중앙값 및 P95(ms)를 표시합니다. 판정 실패에 걸린 시간도 포함합니다.
+- 두 건 이상 준비하고 모델·장치·언어·청크 내용을 고정하세요. 원본 파일 읽기, 실제 전송, 화면 표시는 측정 범위에서 제외합니다.
+
 ### 평가 실행
 
 `.env`에서 `DECISION_ENGINE=laya`와 `LAYA_MODEL`을 설정하세요.
@@ -114,7 +122,7 @@ docker compose --env-file "$DECIFLOW_ENV_PATH" cp ui:/tmp/laya-validation.json /
 uv run python -m scripts.evaluate_laya --output /tmp/laya-validation.json
 ```
 
-- 기본값은 [5개 프로필의 합성 사례 36개](../tests/fixtures/log_evaluation.json)이며, 동시 요청은 최대 두 개로 제한합니다. 평가에는 [`deciflow/profiles/`](../deciflow/profiles/)의 번들 기준을 사용하며 UI에서 수정·저장한 기준은 읽지 않습니다.
+- 기본값은 [4개 프로필의 합성 사례 31개](../tests/fixtures/log_evaluation.json)이며, 동시 요청은 최대 두 개로 제한합니다. 평가에는 [`deciflow/profiles/`](../deciflow/profiles/)의 번들 기준을 사용하며 UI에서 수정·저장한 기준은 읽지 않습니다.
 - UI에서 편집한 기준은 정답 로그를 UTF-8 파일로 만들고 Local File Source로 등록한 뒤, 해당 프로필을 선택한 Batch Task를 실행해 Main에서 결과를 검증하세요.
 
 준비된 모델을 비교하려면 선택한 명령에 `--model` 옵션을 반복해서 추가합니다:
