@@ -5379,3 +5379,19 @@ test('changed editor requires confirmation on menu navigation and back',async()=
   assert.equal(location.pathname,'/');
   assert.equal(vm.runInContext('hasDraft()',context),false);
 });
+
+test('stale registry writes keep the source draft and original revision', async () => {
+  const {nodes,context}=workspace([]);
+  await new Promise(resolve=>setImmediate(resolve));
+  const sources=vm.runInContext('registeredSources',context);
+  const writes=[];
+  context.fetch=async(path,options)=>options.method==='POST'
+    ? {ok:true,headers:{get:()=> 'revision'},json:async()=>({sources})}
+    : (writes.push(options.headers['If-Match']),{ok:false,status:412,json:async()=>({error:'List changed'})});
+  await vm.runInContext('sourcesLoaded=false; handleLoadSources()',context);
+  vm.runInContext("handleEditSource(0); sourceFields.name.value='My draft'",context);
+  await nodes.get('save-sources').onclick();
+  assert.deepEqual(writes,['revision']);
+  assert.equal(nodes.get('source-message').textContent,'List changed');
+  assert.equal(vm.runInContext('sourceFields.name.value',context),'My draft');
+});

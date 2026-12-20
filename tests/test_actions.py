@@ -188,7 +188,9 @@ async def test_error_output_is_bounded(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
-async def test_long_error_keeps_utf8_context_and_final_exception(tmp_path: Path) -> None:
+async def test_long_error_keeps_utf8_context_and_final_exception(
+    tmp_path: Path,
+) -> None:
     action = make_action(
         tmp_path,
         "import sys\nsys.stderr.write('Start' + '가' * 4000 + 'FinalError')\n"
@@ -936,7 +938,7 @@ async def test_registry_write_failure_preserves_current_script(
     )[0]
     registry = actions.load_actions()
 
-    def handle_save(kind: str, records: object) -> None:
+    def handle_save(kind: str, records: object, expected: str | None) -> None:
         raise OSError("Registry unavailable")
 
     monkeypatch.setattr(actions, "save_records", handle_save)

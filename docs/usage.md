@@ -4,6 +4,8 @@
 
 Leaving a changed editor through the menu or Back asks before discarding the draft. Reloading or closing the tab uses the browser’s leave warning.
 
+Source, Criteria and Action editors check the entire list on save. If another tab saved changes, copy your draft, reload, then reapply it. API clients can send the ETag from POST or PUT as If-Match on the next PUT. A stale version returns HTTP 412.
+
 ## Sign In and Access
 
 When signed in, your email appears in an account badge directly below the Decision Engine status at the top right. Click the badge to open the account menu and select **Sign Out**.

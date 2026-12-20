@@ -166,10 +166,10 @@ def load_profiles() -> None:
     PROFILES.update(values)
 
 
-def save_profiles(values: object) -> ProfileMap:
+def save_profiles(values: object, expected: str | None = None) -> ProfileMap:
     """Atomically persist validated profiles before publishing the new settings."""
     profiles = validate_profiles(values)
-    save_records("criteria", profiles)
+    save_records("criteria", profiles, expected)
     PROFILES.clear()
     PROFILES.update(profiles)
     return deepcopy(PROFILES)

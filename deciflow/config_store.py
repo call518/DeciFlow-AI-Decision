@@ -1,5 +1,6 @@
 """Persist configuration records alongside execution data in SQLite."""
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -85,9 +86,36 @@ def _replace(connection: sqlite3.Connection, kind: str, records: Records) -> Non
     )
 
 
-def save_records(kind: str, records: Records) -> None:
+class RegistryConflict(ValueError):
+    """The browser edited a collection that has since been replaced."""
+
+
+def registry_tag(records: Records) -> str:
+    """Identify the ordered configuration including decision and option order."""
+    data = json.dumps(records, separators=(",", ":")).encode()
+    return f'"{hashlib.sha256(data).hexdigest()}"'
+
+
+def check_registry(records: Records, expected: str | None) -> None:
+    """Reject stale browser writes before changing shared state."""
+    if expected is not None and registry_tag(records) != expected:
+        raise RegistryConflict(
+            "This list changed since you opened it. Copy your draft, reload, "
+            "and reapply your changes."
+        )
+
+
+def save_records(kind: str, records: Records, expected: str | None = None) -> None:
     """Replace a submitted collection atomically, retaining explicit empty lists."""
     with _connection() as connection:
+        if expected is not None:
+            connection.execute("BEGIN IMMEDIATE")
+            rows = connection.execute(
+                "SELECT id,payload FROM configuration_records WHERE kind=? "
+                "ORDER BY position,id",
+                (kind,),
+            )
+            check_registry({key: json.loads(value) for key, value in rows}, expected)
         _replace(connection, kind, records)
 
 

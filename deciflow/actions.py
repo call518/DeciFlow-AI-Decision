@@ -19,6 +19,7 @@ from anyio.abc import ByteReceiveStream
 
 from deciflow.classifier import Result
 from deciflow.config_store import (
+    check_registry,
     get_data_directory,
     load_records,
     save_record,
@@ -319,11 +320,12 @@ async def reset_action(identity: str) -> Result:
         return action
 
 
-async def save_actions(values: object) -> list[Result]:
+async def save_actions(values: object, expected: str | None = None) -> list[Result]:
     """Prepare independent environments before atomically saving registrations."""
     actions = validate_actions(values)
     async with REGISTRY_LOCK:
         saved = load_actions()
+        check_registry({item["id"]: item for item in saved}, expected)
         previous = {action.get("id"): action for action in saved}
         retained = {action.get("id") for action in actions}
         removed = [a for key, a in previous.items() if key and key not in retained]
@@ -363,6 +365,7 @@ async def save_actions(values: object) -> list[Result]:
             save_records(
                 "actions",
                 {action["id"]: action for action in actions},
+                expected,
             )
         for action in removed:
             await anyio.to_thread.run_sync(_remove_path, _action_directory(action))

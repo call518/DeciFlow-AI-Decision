@@ -57,7 +57,12 @@ from deciflow.config import (
     Engine,
     get_engine,
 )
-from deciflow.config_store import get_data_directory
+from deciflow.config_store import (
+    RegistryConflict,
+    get_data_directory,
+    load_records,
+    registry_tag,
+)
 from deciflow.configured_sources import follow_configured, read_configured
 from deciflow.criteria_generation import generate_criteria, preview_samples
 from deciflow.diagnostics import log_failure
@@ -76,6 +81,7 @@ from deciflow.profiles import (
     load_profiles,
     save_profiles,
     use_profile_snapshot,
+    validate_profiles,
     validate_settings,
 )
 from deciflow.reset import reset_data, reset_directory, restart_process
@@ -152,6 +158,12 @@ ASSETS = {
 
 def _json(status: int, data: Result) -> JSONResponse:
     return JSONResponse(data, status_code=status, headers=HEADERS)
+
+
+def _registry_response(data: Result, tag: str) -> Response:
+    response = _json(200, data)
+    response.headers["ETag"] = tag
+    return response
 
 
 def _host_info() -> Result:
@@ -591,7 +603,9 @@ async def handle_file_events(
                         with use_profile_snapshot(snapshot):
                             profile = record.get("profile", GENERAL_PROFILE_ID)
                             if profile == GENERAL_PROFILE_ID:
-                                return await classify_log(record["input"], engine, client)
+                                return await classify_log(
+                                    record["input"], engine, client
+                                )
                             return await classify_log(
                                 record["input"], engine, client, profile
                             )
@@ -1344,14 +1358,18 @@ async def handle_sources(request: Request) -> Response:
                 for source in load_sources():
                     if source["id"] not in identities:
                         require_unused("Source", source["id"])
-            sources = save_sources(values)
+            sources = save_sources(values, request.headers.get("if-match"))
         else:
             sources = load_sources()
+    except RegistryConflict as error:
+        return _json(412, {"error": str(error)})
     except (ValueError, TypeError, OSError) as error:
         if isinstance(error, OSError):
             log_failure("handle_sources", error)
         return _json(400, {"error": str(error)})
-    return _json(200, {"sources": sources})
+    return _registry_response(
+        {"sources": sources}, registry_tag({item["id"]: item for item in sources})
+    )
 
 
 async def handle_hdfs_test(request: Request) -> Response:
@@ -1433,14 +1451,21 @@ async def handle_criteria(request: Request) -> Response:
             if isinstance(values, dict):
                 for identity in PROFILES.keys() - values.keys():
                     require_unused("Criteria", identity)
-            profiles = save_profiles(values)
+            profiles = save_profiles(values, request.headers.get("if-match"))
+            stored = profiles
         else:
-            profiles = deepcopy(PROFILES)
+            stored = load_records("criteria", DEFAULT_PROFILES)
+            profiles = validate_profiles(stored)
+    except RegistryConflict as error:
+        return _json(412, {"error": str(error)})
     except (ValueError, TypeError, OSError) as error:
         if isinstance(error, OSError):
             log_failure("handle_criteria", error)
         return _json(400, {"error": str(error)})
-    return _json(200, {"profiles": profiles, "templates": DEFAULT_PROFILES})
+    return _registry_response(
+        {"profiles": profiles, "templates": DEFAULT_PROFILES},
+        registry_tag(stored),
+    )
 
 
 async def handle_reset_action(request: Request) -> Response:
@@ -1467,6 +1492,7 @@ async def handle_actions(request: Request) -> Response:
     try:
         if request.method in {"GET", "POST"}:
             actions = load_actions()
+            tag = registry_tag({item["id"]: item for item in actions})
             for action in actions:
                 action["environmentStatus"] = get_action_status(action)
             if request.method == "GET":
@@ -1506,19 +1532,22 @@ async def handle_actions(request: Request) -> Response:
                 for action in load_actions():
                     if action["id"] not in identities:
                         require_unused("Action", action["id"])
-            actions = await save_actions(values)
+            actions = await save_actions(values, request.headers.get("if-match"))
+            tag = registry_tag({item["id"]: item for item in actions})
+    except RegistryConflict as error:
+        return _json(412, {"error": str(error)})
     except (ValueError, TypeError, OSError) as error:
         if isinstance(error, OSError):
             log_failure("handle_actions", error)
         return _json(400, {"error": str(error)})
-    return _json(
-        200,
+    return _registry_response(
         {
             "actions": [
                 {**action, "environmentStatus": get_action_status(action)}
                 for action in actions
             ]
         },
+        tag,
     )
 
 

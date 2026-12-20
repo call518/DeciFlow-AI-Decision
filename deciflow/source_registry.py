@@ -224,15 +224,15 @@ def validate_sources(values: object) -> list[Result]:
     return result
 
 
-def save_sources(values: object) -> list[Result]:
+def save_sources(values: object, expected: str | None = None) -> list[Result]:
     """Atomically save Source records in SQLite; active runs retain their own snapshots."""
     sources = validate_sources(values)
-    _write_sources(sources)
-    return load_sources()
+    _write_sources(sources, expected)
+    return sources
 
 
-def _write_sources(sources: list[Result]) -> None:
-    save_records("sources", {item["id"]: item for item in sources})
+def _write_sources(sources: list[Result], expected: str | None = None) -> None:
+    save_records("sources", {item["id"]: item for item in sources}, expected)
 
 
 def source_pattern(source: Result) -> str:

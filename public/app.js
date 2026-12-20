@@ -1415,6 +1415,19 @@ result = json.load(sys.stdin)
 # Replace this handler with your notification, storage, or other integration.
 `;
 const profileLabels = { '4e6d5417-611e-49e0-8e23-2444a0f49ee4': 'Sample General System', '702ecfa5-01fb-4321-9692-996134a10802': 'Sample Authentication', '2e44ae00-7a3a-492d-8806-9177a8973582': 'Sample HTTP access', '617706a3-c4ee-426f-81cf-7f5d80ecf67a': 'Sample Application' };
+const registryTags = new Map();
+async function registryRequest(kind, values, tags = registryTags) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (tags.has(kind)) headers['If-Match'] = tags.get(kind);
+  const response = await fetch('/api/' + kind, values === undefined
+    ? { method: 'POST' }
+    : { method: 'PUT', headers, body: JSON.stringify(values) });
+  const data = await readApiJsonResponse(response);
+  if (!response.ok) throw new Error(data.error);
+  const tag = response.headers?.get?.('etag');
+  if (tag) tags.set(kind, tag);
+  return data;
+}
 let registeredActions = [];
 let actionRows = [];
 let preparingActions = false;
@@ -1558,9 +1571,7 @@ $('save-actions').onclick = async () => {
   try {
     const values = registeredActions.slice();
     if (editingAction !== null) values[editingAction] = { ...registeredActions[editingAction], ...Object.fromEntries(Object.entries(actionRows[0]).map(([key, input]) => [key, input.value])) };
-    const response = await fetch('/api/actions', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
-    const data = await readApiJsonResponse(response);
-    if (!response.ok) throw new Error(data.error);
+    const data = await registryRequest('actions', values);
     registeredActions = data.actions;
     handleCloseConfiguration('action-view'); handleCloseAction();handleWriteRoute('/actions'); updateSourceSettings(); renderTaskMonitor();
     handleMessage('action-message','Actions saved and environments ready. Changes apply to the next run.');
@@ -1572,9 +1583,7 @@ $('save-actions').onclick = async () => {
     $('cancel-action').disabled = false; renderActions();
   }
 };
-const actionLoadPromise=fetch('/api/actions', { method: 'POST' }).then(async response => {
-  const data = await readApiJsonResponse(response);
-  if (!response.ok) throw new Error(data.error);
+const actionLoadPromise=registryRequest('actions').then(data => {
   registeredActions = data.actions; renderActions(); updateSourceSettings(); scheduleActionStatus();
 }).catch(error => { handleMessage('action-message',error.message,true); });
 let criteriaProfiles = {};
@@ -1937,9 +1946,7 @@ async function handleLoadCriteria() {
   if (criteriaLoaded) return;
   handleMessage('criteria-message','Loading criteria…');
   try {
-    const response = await fetch('/api/criteria', { method: 'POST' });
-    const data = await readApiJsonResponse(response);
-    if (!response.ok) throw new Error(data.error);
+    const data = await registryRequest('criteria');
     criteriaProfiles = data.profiles; criteriaTemplates=data.templates || {}; criteriaLoaded = true;
     $('save-criteria').disabled = false; renderCriteria();
     handleMessage('criteria-message','');
@@ -1963,9 +1970,7 @@ $('save-criteria').onclick = async () => {
       const previous=criteriaProfiles[editingCriteria] || criteriaTemplate;
       values[id] = {...(previous?.normalization?{normalization:previous.normalization}:{}),...readDecisionProfile()};
     }
-    const response = await fetch('/api/criteria', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
-    const data = await readApiJsonResponse(response);
-    if (!response.ok) throw new Error(data.error);
+    const data = await registryRequest('criteria', values);
     criteriaProfiles = data.profiles; handleCloseConfiguration('criteria-view'); handleCloseCriteria();handleWriteRoute('/criteria');
     const missing = handleCriteriaLabels(criteriaProfiles);
     handleMessage('criteria-message','Criteria saved. Analysis changes apply to new runs; the default chart is a display setting.' + (missing ? ' Select replacements for deleted profiles in Tasks.' : ''));
@@ -2110,8 +2115,7 @@ $('save-sources').onclick = async () => {
       const fields = Object.fromEntries(Object.entries(sourceFields).map(([key, input]) => [key, input.value]));
       values[editingSource] = { ...values[editingSource], ...fields };
     }
-    const response = await fetch('/api/sources', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
-    const data = await readApiJsonResponse(response); if (!response.ok) throw new Error(data.error);
+    const data = await registryRequest('sources', values);
     registeredSources = data.sources; handleCloseConfiguration('source-view'); handleCloseSource();handleWriteRoute('/sources');
     if (!busy) updateSourceSettings(sourceRows.map(row => row.path));
     handleMessage('source-message','Sources saved. Changes apply to new runs. Select replacements for deleted sources in Tasks.');
@@ -2486,12 +2490,13 @@ $('set-chart-default').onclick=async()=>{
   savingChartDefault=true;$('set-chart-default').disabled=true;
   const message=$('chart-default-message');message.hidden=false;handleMessage('chart-default-message','Saving default chart…');
   try {
-    const response=await fetch('/api/criteria',{method:'POST'});const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
+    const tags=new Map();
+    const data=await registryRequest('criteria',undefined,tags);
     const id=entry.profileId || Object.keys(data.profiles).find(id=>data.profiles[id].label===entry.criteria);
     const profile=data.profiles[id];if(!profile || !profileQuestions(profile)[entry.question])throw new Error('This decision no longer exists in the saved Criteria.');
     const profiles={...data.profiles,[id]:{...profile,defaultDecision:entry.question}};
-    const saved=await fetch('/api/criteria',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(profiles)});
-    const body=await readApiJsonResponse(saved);if(!saved.ok)throw new Error(body.error);
+    const body=await registryRequest('criteria',profiles,tags);
+    registryTags.set('criteria',tags.get('criteria'));
     criteriaProfiles=body.profiles;criteriaLoaded=true;handleMessage('chart-default-message','Chart default saved for this Criteria. Used when opening runs; AI answers and filters are unchanged.');
   }catch(error){handleMessage('chart-default-message',error.message,true);}
   finally{savingChartDefault=false;renderCategoryChart();}
@@ -3594,8 +3599,7 @@ if(globalThis.location){
 async function handleLoadSources() {
   handleMessage('source-message','Loading sources…');
   try {
-    const response = await fetch('/api/sources', { method: 'POST' });
-    const data = await readApiJsonResponse(response); if (!response.ok) throw new Error(data.error);
+    const data = await registryRequest('sources');
     const initial = !sourcesLoaded;
     registeredSources = data.sources; sourcesLoaded = true;
     if (initial && !busy && !sourceSnapshots.length) {

@@ -659,3 +659,32 @@ def test_referenced_source_type_remains_editable(
     assert save_sources([edited]) == [edited]
     save_records("tasks", {})
     assert save_sources([changed]) == [changed]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("kind", ["sources", "criteria", "actions"])
+async def test_registry_rejects_stale_browser_save(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from deciflow import profiles
+
+    monkeypatch.setattr(profiles, "PROFILES", {})
+    monkeypatch.setattr(server, "PROFILES", profiles.PROFILES)
+    profiles.load_profiles()
+
+    endpoint = f"/api/{kind}"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://localhost",
+        headers={"Origin": "http://localhost"},
+    ) as client:
+        before = await client.post(endpoint)
+        assert before.status_code == 200
+        headers = {"If-Match": before.headers["etag"]}
+        values = {} if kind == "criteria" else []
+        first = await client.put(endpoint, json=values, headers=headers)
+        assert first.status_code == 200
+        assert before.headers["etag"] != first.headers["etag"]
+        stale = await client.put(endpoint, json=values, headers=headers)
+        assert stale.status_code == 412
+        assert (await client.post(endpoint)).headers["etag"] == first.headers["etag"]
