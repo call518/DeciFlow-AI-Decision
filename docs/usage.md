@@ -253,7 +253,8 @@ List View opens details directly beneath the selected row. Click the same View t
 
 All Views use shared compact label/value styling. Short values sit side by side; long values wrap as needed. Read-only input boxes are omitted. Code and public keys preserve their contents in text blocks with a maximum height. Narrow screens stack fields; editing forms are unchanged.
 
-- Task Monitor lists all saved Tasks, prioritizing running/starting Tasks. Cards show the name and Enabled/state badges, Source and distinct Source Host count, then Type / Mode / Action (None when unset).
+- Task Monitor lists enabled Tasks, prioritizing running/starting Tasks. Cards show the name and Enabled/state badges, Source and distinct Source Host count, then Type / Mode / Action (None when unset).
+- When no Task is enabled, use **Manage Tasks** to enable a sample or **Add Task** if the list is empty. On small screens, open **Menu** to navigate.
 - **Task Monitor controls:** Run/Stop appears to the left of Pause/Resume. Run starts a new execution; Stop ends the current run, including a paused run. Run is disabled while starting or when Source/Criteria assignments are incomplete. Requests disable both controls until they finish.
 - Running/starting cards use a pale green background; Stopped cards use a subdued neutral background. Selected cards retain a left accent.
 - Keep the pointer still for one second or focus a card for complete Source settings and Host names/SSH addresses in a scrollable tooltip. Click to show its current/latest results; Tasks without history show an empty result state.

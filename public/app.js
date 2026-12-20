@@ -954,8 +954,19 @@ function handleShowTaskTooltip(button,task,definitions,mode,state) {
 $('task-monitor-tooltip').onmouseenter=()=>clearTimeout(taskTooltipTimer);
 $('task-monitor-tooltip').onmouseleave=handleHideTaskTooltip;
 const pendingTaskOperations = new Set();
+function taskFocus(container, fallback) {
+  const key=document.activeElement?.taskFocusKey;
+  if (!key || !container.contains(document.activeElement)) return ()=>{};
+  return ()=>{
+    const buttons=Array.from(container.querySelectorAll('button:not(:disabled), a[href]'));
+    const target=buttons.find(node=>node.taskFocusKey===key)
+      || buttons.find(node=>node.taskFocusKey?.split(':')[0]===key.split(':')[0])
+      || buttons[0] || $(fallback);
+    target.focus({preventScroll:true});
+  };
+}
 function renderTaskMonitor() {
-  const list=$('running-tasks'); list.replaceChildren();
+  const list=$('running-tasks'); const restore=taskFocus(list,'nav-tasks'); list.replaceChildren();
   const tasks=registeredTasks.filter(task=>task.enabled!==false).sort((a,b)=>Number(Boolean(b.activeRun || b.starting))-Number(Boolean(a.activeRun || a.starting)) || compareNames(a,b));
   for(const task of tasks) {
     const button=element('button','','running-task'); button.type='button';
@@ -1014,16 +1025,25 @@ function renderTaskMonitor() {
     control.setAttribute('aria-label',`${paused?'Resume':'Pause'} ${task.name}`);
     control.disabled=pendingTaskOperations.has(task.id) || task.starting || !['running','paused','pausing'].includes(task.activeRun?.state);
     control.onclick=()=>{cancelTooltip();return handlePauseTask(task.id,paused?'resume':'pause');};
+    button.taskFocusKey=task.id+':select';lifecycle.taskFocusKey=task.id+':run';control.taskFocusKey=task.id+':pause';
     controls.append(lifecycle,control);item.append(button,controls);list.append(item);
   }
-  if(!tasks.length)list.append(element('p','No Enabled Tasks. Add a Task in Tasks.','caption'));
+  if(!tasks.length){
+    list.append(element('p',registeredTasks.length?'No Enabled Tasks. Enable a saved Task to see it here.':'No Tasks yet. Add a Task to start classifying records.','caption'));
+    const link=element('a',registeredTasks.length?'Manage Tasks':'Add Task','quiet');
+    link.href=registeredTasks.length?'/tasks':'/tasks/new';
+    list.append(link);
+  }
+  restore();
 
 }
+let renderedTasks;
 function renderTasks() {
+  renderedTasks=JSON.stringify(registeredTasks);
   handleClearRouteLinks('/tasks');
   handleParkInlineView('task-view');handleParkInlineView('task-history');
   $('task-registry').hidden=editingTask!==null;
-  const list=$('task-list'); list.replaceChildren();
+  const list=$('task-list'); const restore=taskFocus(list,'task-search'); list.replaceChildren();
   const table=element('table','','action-list task-table'); const head=element('tr','');
   const columns=['Name','Enabled','Execution','Status','Next Run','Manage'];
   for(const title of columns) head.append(element('th',title));
@@ -1036,12 +1056,14 @@ function renderTasks() {
     toggle.setAttribute('aria-label',`Enable ${task.name}`);
     toggle.title=task.enabled === false?'Disabled':'Enabled';
     toggle.append(element('span','','task-toggle-knob'));
+    toggle.taskFocusKey=task.id+':enabled';
     toggle.onclick=()=>handleToggleTask(task,toggle);availability.append(toggle);
     row.append(element('td',task.name),availability,element('td',taskExecution(task)),element('td',task.starting ? 'Starting' : run?.state || 'Idle',`task-state ${task.starting?'running':run?.state || 'idle'}`),element('td',task.nextRunAt ? `${taskTime(task.nextRunAt,task.timezone)} (${task.timezone})` : '—'));
     const controls=element('td','','action-list-controls');
     const paused=['paused','pausing'].includes(task.activeRun?.state);
     for(const [label,handler] of [['Run',()=>handleRunTask(task.id)],['Stop',()=>handleStopTask(task.id)],[paused?'Resume':'Pause',()=>handlePauseTask(task.id,paused?'resume':'pause')],['View',()=>handleViewTask(task)],['Edit',()=>handleEditTask(task)],['History',()=>handleTaskHistory(task)],['Delete',()=>handleDeleteTask(task)]]) {
       const button=element(['View','Edit','History'].includes(label)?'a':'button',label,'quiet'); button.type='button';button.onclick=handler;
+      button.taskFocusKey=task.id+':'+(label==='Resume'?'Pause':label);
       if(label==='Run')button.disabled=task.enabled===false || (!task.sources.length || task.sources.some(source=>!source.profile)) || Boolean(task.activeRun || task.starting);
       if(label==='Stop')button.disabled=!task.activeRun;
       if(label==='Pause')button.disabled=task.activeRun?.state!=='running';
@@ -1052,7 +1074,7 @@ function renderTasks() {
     row.append(controls);handleAppendViewRow(table,row,'task-view',task.id);
     handleAppendViewRow(table,row,'task-history',task.id,'History');
   }
-  list.append(table);renderTaskMonitor();
+  list.append(table);restore();renderTaskMonitor();
 }
 async function handleToggleTask(task,button) {
   button.disabled=true;
@@ -1076,7 +1098,8 @@ async function handleFetchTasks() {
     const response=await fetch('/api/tasks',{method:'POST'});
     if(response.status===404 || response.status===405)throw new Error('Tasks API is unavailable. Restart the DeciFlow UI server or container.');
     const data=await readApiJsonResponse(response,'/api/tasks');if(!response.ok)throw new Error(data.error);
-    registeredTasks=data.tasks;renderTasks();
+    registeredTasks=data.tasks;
+    if(renderedTasks!==JSON.stringify(registeredTasks))renderTasks();
     $('task-monitor-message').hidden=true;handleMessage('task-monitor-message','');
     if(taskLoadError && $('task-message').textContent===taskLoadError)handleMessage('task-message','');
     taskLoadError='';

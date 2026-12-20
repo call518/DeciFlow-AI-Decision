@@ -1993,7 +1993,7 @@ test('Main lists all saved Tasks in name order and opens current or latest runs'
   await nodes.get('running-tasks').children[2].children[0].onclick();
   assert.equal(vm.runInContext('watched.join()',context),'run-z,old');
   vm.runInContext('registeredTasks=[];renderTaskMonitor()',context);
-  assert.match(nodes.get('running-tasks').children[0].textContent,/No Enabled Tasks/);
+  assert.match(nodes.get('running-tasks').children[0].textContent,/No Tasks yet/);
 });
 
 test('Wide Main panels scroll independently and narrow layouts retain page scrolling', () => {
@@ -5345,4 +5345,18 @@ test('mobile navigation collapses on Escape and restores focus',()=>{
   nodes.get('workspace-nav').onkeydown({key:'Escape'});
   assert.equal(menu.attributes['aria-expanded'],'false');
   assert.ok(focused);
+});
+
+test('unchanged Task poll keeps controls and empty lists link to a useful next step',async()=>{
+  const {context,nodes}=workspace([]);
+  const list=nodes.get('running-tasks');
+  await new Promise(resolve=>setImmediate(resolve));
+  vm.runInContext('renderTasks()',context);
+  const card=list.children[0];
+  await vm.runInContext('handleLoadTasks()',context);
+  assert.ok(list.children[0]===card);
+  vm.runInContext('registeredTasks[0].enabled=false;renderTaskMonitor()',context);
+  assert.equal(list.children[1].href,'/tasks');
+  vm.runInContext('registeredTasks=[];renderTaskMonitor()',context);
+  assert.equal(list.children[1].href,'/tasks/new');
 });
