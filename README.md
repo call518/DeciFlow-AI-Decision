@@ -6,7 +6,52 @@
 
 [English](README.md) | [한국어](README.ko.md)
 
-**Classify, score, review, and run Python Actions with Laya or Jev.**
+**Which overnight errors need attention first? Who’s still waiting for a callback after yesterday’s support calls?**
+
+DeciFlow applies your team’s criteria to logs and conversations to identify records that need action.
+Review each decision alongside the original text and automate recurring follow-up tasks with Python.
+
+[Install DeciFlow](INSTALL.md) · [Try the conversation sample](docs/voc.md) · [Watch the demo](https://youtu.be/WpRIM6wLN8k)
+
+## From Input to Decision
+
+| Input | Example Decision |
+| --- | --- |
+| Payment log — Authorization timed out. Second attempt succeeded. | Warning · Low urgency · Ticket unlikely to be needed |
+| Payment log — All three retries failed. Payment authorization remains unavailable. | Error · High urgency · Ticket likely needed |
+| Customer support — “I canceled my booking but haven’t received a refund.” “I’ll check and call you back today.” | Cancellation, change, or refund · Awaiting staff action · Agent responsible |
+| Noise complaint — “The environment department will inspect the site tomorrow and report back to you.” | Environmental issue · Agency action pending · Department follow-up needed |
+
+## Where Can You Use DeciFlow?
+
+| Use Case | Recurring Question | How to Use the Decision |
+| --- | --- | --- |
+| Customer support | Does the customer need to send documents, or does the agent owe them a call? | Group pending follow-ups by owner. |
+| Public services | Did the agency explain a procedure or promise a site inspection? | Review cases where the agency still owes a response or action. |
+| Application operations | Did a retry succeed, or did the payment ultimately fail? | Assess urgency and whether to open an incident ticket. |
+| Security operations | Does the log show a failed login or an explicit access policy violation? | Prioritize events for security review. |
+| IT help desk | Is one account locked, or does the report describe a service-wide outage? | Suggest a team and priority for the request. |
+| Product reviews | Is the complaint about shipping or a possible product defect? | Identify cases for the quality team to investigate. |
+| Data quality | Did the reply miss the customer’s main question? | Flag conversations for a second read. |
+
+Start with bundled support, government, and log examples. Define [custom criteria](docs/criteria.md)
+for help desk requests, product reviews, or data quality checks.
+
+## From Decision to Follow-Up
+
+- **Write criteria in plain language.** For example, “Classify errors that recover on retry as warnings. Flag only final failures for ticket review.”
+- **Assess several aspects of each record.** Classify the issue, score its urgency, and estimate the probability that it needs follow-up in one request.
+- **Apply the same criteria to past and incoming records.** Analyze saved files in **Batch** mode and monitor new logs in **Realtime** mode.
+- **Review uncertain decisions.** Compare the source text with option probabilities and record corrections alongside the original AI decision.
+- **Automate follow-up.** Save results to Elasticsearch with the bundled Python Action, or write your own Action to send alerts or open tickets.
+- **Choose where the model runs.** Run Laya on your own server or use Jev, a paid hosted API.
+
+**How Fast Are the AI Engines?**
+
+- [Laya benchmarks](https://github.com/NandhaKishorM/laya/blob/main/BENCHMARKS.md#speed-tesla-t4) report median latency of **32.8 ms** for the multilingual model and **39.5 ms** for the English model on an NVIDIA Tesla T4 with one question per request.
+- [TypeSafe, the developer of Jev](https://typesafe.ai/blog/introducing-system-one-models-and-jev), reports **70–500 ms** from request to response for decision tasks.
+
+The measurements use different conditions and aren't directly comparable. Check the DeciFlow dashboard for processing times and throughput on your own runs.
 
 [![DeciFlow classifying logs and showing reviewable results](images/DeciFlow-Demo-Screenshot-2026-10-11-034530.png)](https://youtu.be/WpRIM6wLN8k)
 
