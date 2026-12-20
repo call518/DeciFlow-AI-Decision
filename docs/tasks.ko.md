@@ -107,9 +107,9 @@ JSON 내보내기에 포함합니다.
 | `POST /api/jobs/<jobId>` | 현재·보관 실행 조회 |
 | `POST /api/jobs/<jobId>/events` | NDJSON 결과 재생·수신 |
 | `POST /api/jobs/<jobId>/results` | 필터 결과 페이지와 실행 전체 집계 조회 |
-| `POST /api/jobs/<jobId>/review` | 결과의 `{ "sequence": ..., "category": "..." }` 리뷰 저장 |
+| `POST /api/jobs/<jobId>/review` | `{"sequence":12,"question":"category","value":"warning"}` 형태로 정정합니다. value가 null이면 정정을 취소합니다. |
 | `POST /api/jobs/<jobId>/export` | 선택한 실행의 Export All JSON |
-| `POST /api/jobs/<jobId>/export-reviewed` | 리뷰 Category가 변경된 결과만 Export Reviewed JSON |
+| `POST /api/jobs/<jobId>/export-reviewed` | Choice·Score·Noul 중 하나라도 AI 값과 다른 정정이 있는 결과만 Export Reviewed JSON |
 
 - 저장 필드: `name`, `mode`(`batch`/`realtime`), `sources`(각각 `sourceId`, `profile`, `chunkEvents`, 선택적 `action`, Remote File의 `hostIds`), `cron`(수동은 빈 값), `timezone`, `enabled`, `resumeOnRestart`.
 - ID는 서버가 생성합니다. 실행 준비 실패도 오류를 포함한 Failed 실행으로 기록합니다.
