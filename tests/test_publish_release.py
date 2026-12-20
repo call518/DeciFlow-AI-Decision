@@ -138,6 +138,22 @@ def test_invalid_tag_does_not_call_commands(commands) -> None:
     assert commands["calls"] == []
 
 
+def test_ci_checks_lock_before_install_and_gates_publication_on_chrome() -> None:
+    workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+    for filename, job in (("pytest.yml", "pytest"), ("pypi-publish.yml", "build")):
+        jobs = yaml.safe_load((workflows / filename).read_text())["jobs"]
+        commands = [step.get("run") for step in jobs[job]["steps"]]
+        assert commands.index("uv lock --check") < commands.index(
+            "uv sync --frozen --group dev"
+        )
+        assert jobs["browser"]["uses"] == "./.github/workflows/browser.yml"
+        if filename == "pypi-publish.yml":
+            assert set(jobs["publish-to-testpypi"]["needs"]) == {"build", "browser"}
+    browser = yaml.safe_load((workflows / "browser.yml").read_text())
+    steps = browser["jobs"]["chrome"]["steps"]
+    assert any("node --test tests/test_browser.mjs" in s.get("run", "") for s in steps)
+
+
 def test_release_job_is_separate_and_uses_scoped_permissions() -> None:
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github/workflows/pypi-publish.yml").read_text())

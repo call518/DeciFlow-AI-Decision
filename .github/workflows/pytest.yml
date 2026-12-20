@@ -8,6 +8,10 @@ permissions:
   contents: read
 
 jobs:
+  browser:
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    uses: ./.github/workflows/browser.yml
+
   pytest:
     name: Pytest (Python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04
@@ -34,6 +38,9 @@ jobs:
         run: |
           openssl version
           docker compose version
+
+      - name: Verify Lockfile
+        run: uv lock --check
 
       - name: Install Dependencies
         run: uv sync --frozen --group dev

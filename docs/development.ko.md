@@ -40,7 +40,19 @@ UI 회귀 테스트(Node.js는 테스트에만 필요):
 node --test tests/test_ui.mjs
 ```
 
-Push와 태그 배포 워크플로에서 Pytest 전에 UI 테스트를 실행합니다.
+## 잠금 파일과 Chrome 검사
+
+두 워크플로는 의존성 설치 전에 `uv lock --check`를 실행하고 Pytest 전에 Node UI 테스트를 실행합니다. 추가 검사를 로컬에서 재현하려면 Linux에 uv, Node.js 24, Google Chrome을 준비하고 저장소 루트에서 실행하세요.
+
+```bash
+uv lock --check
+node --test tests/test_browser.mjs
+```
+
+- Chrome 테스트는 임시 브라우저 프로필을 사용하고 로컬 루프백 주소에서 저장소의 UI와 모의 API 응답을 제공합니다. Docker 서비스, 인증 정보, 실제 추론 요청이 필요 없습니다.
+- 반응형 메뉴, Task 포커스와 초안, History 검색과 페이지 이동, 긴 결과 표시, Action 실패 필터와 사람의 검토를 확인합니다.
+- 브랜치 push 또는 Pytest 수동 실행마다 Chrome 검사를 한 번 수행합니다. 태그 push 시에는 배포 워크플로에서 수행하며 빌드와 Chrome 검사가 모두 통과해야 TestPyPI에 게시합니다.
+- 실패 화면을 캡처할 수 있으면 CI에서 `deciflow-browser-failure` 아티팩트를 7일간 보관합니다. 로컬 실행 시 임시 디렉터리에 `deciflow-browser.png`를 저장합니다.
 
 테스트는 유료 호출 없이 두 제공자, 입력 예산, 스트리밍, 취소, 파일 탐색·회전을
 확인합니다. 두 README와 실제·예제 `.env`를 함께 관리하며 환경변수 주석은

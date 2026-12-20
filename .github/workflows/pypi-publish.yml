@@ -8,6 +8,9 @@ permissions:
   contents: read
 
 jobs:
+  browser:
+    uses: ./.github/workflows/browser.yml
+
   build:
     name: Test and Build Distributions
     runs-on: ubuntu-24.04
@@ -25,6 +28,9 @@ jobs:
           version: "0.7.20"
           python-version: "3.12"
           enable-cache: true
+
+      - name: Verify Lockfile
+        run: uv lock --check
 
       - name: Install Dependencies
         run: uv sync --frozen --group dev
@@ -55,7 +61,7 @@ jobs:
 
   publish-to-testpypi:
     name: Publish to TestPyPI
-    needs: build
+    needs: [build, browser]
     runs-on: ubuntu-24.04
     environment:
       name: testpypi

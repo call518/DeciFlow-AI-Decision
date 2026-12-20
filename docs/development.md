@@ -41,7 +41,19 @@ UI regression test (requires Node.js only for testing):
 node --test tests/test_ui.mjs
 ```
 
-Push and tag publishing workflows run UI tests before Pytest.
+## Lockfile and Chrome Checks
+
+Both workflows run `uv lock --check` before installing frozen dependencies and run the Node UI tests before Pytest. To reproduce the additional checks from the repository root, use uv, Node.js 24 and Google Chrome on Linux.
+
+```bash
+uv lock --check
+node --test tests/test_browser.mjs
+```
+
+- The Chrome test serves the repository UI and synthetic API responses on loopback. It uses a temporary browser profile and needs no Docker services, credentials or inference requests.
+- It checks responsive navigation, Task focus and drafts, History search and paging, long results, Action failures and human review.
+- Chrome runs once per branch push or manual Pytest run. Tag pushes run it in the publishing workflow. TestPyPI waits for both the build and Chrome.
+- When Chrome can capture a failed screen, CI retains the `deciflow-browser-failure` artifact for seven days. Local runs write `deciflow-browser.png` to the temporary directory.
 
 Tests cover both providers without paid calls, input budgets, streaming,
 cancellation, and file discovery/rotation. Keep both READMEs and actual/example
