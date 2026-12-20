@@ -4,6 +4,10 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Release dates use UTC. Each release lists non-merge commits that changed
 files other than CHANGELOG.md, ordered by UTC author time, newest first.
 
+## [0.8.2](https://github.com/call518/DeciFlow-AI-Decision/compare/0.8.1...0.8.2) - 2026-12-20
+
+- feat: add Korean and English UI localization, improve configuration editing and customize result cards ([1c4eba9](https://github.com/call518/DeciFlow-AI-Decision/commit/1c4eba9231d9086b26c3c4c0cca577e6f03f548a))
+
 ## [0.8.1](https://github.com/call518/DeciFlow-AI-Decision/compare/0.8.0...0.8.1) - 2026-12-20
 
 - ci: enforce uv lockfile consistency and add Chrome UI regression tests ([8f99275](https://github.com/call518/DeciFlow-AI-Decision/commit/8f9927546b8d39f3ca58113542452354aea9e878))
