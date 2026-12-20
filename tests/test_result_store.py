@@ -733,3 +733,20 @@ def test_action_status_filters(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="Action status"):
         store.page(run["jobId"], {"action": "invalid"}, 10)
     store.close()
+
+
+def test_history_search_and_paging_with_equal_start_times(tmp_path: Path) -> None:
+    store = SQLiteResultStore(tmp_path / "results.db")
+    for i in range(52):
+        run = snapshot()
+        run["jobId"] = f"{i:032x}"
+        run["settings"]["model"] = "Target" if not i else "other"
+        store.create(run["jobId"], run)
+    task = "b" * 32
+    page = store.history(task, 50, search="2026-10-16")
+    assert len(page) == 50
+    older = store.history(task, 50, page[-1]["jobId"])
+    assert [row["jobId"] for row in older] == [f"{i:032x}" for i in (1, 0)]
+    assert store.history(task, 50, search="target") == older[1:]
+    assert not store.history(task, 50, search="failed")
+    store.close()

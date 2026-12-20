@@ -374,11 +374,15 @@ def delete_task(identity: str) -> None:
     delete_record("tasks", identity)
 
 
-def task_runs(identity: str, limit: int = 50) -> list[Result]:
+def task_runs(
+    identity: str, limit: int = 50, before: str = "", search: str = ""
+) -> list[Result]:
     """Return the latest persisted executions, including skipped cron occurrences."""
     if not re.fullmatch(r"[0-9a-f]{32}", identity):
         raise ValueError("Invalid Task ID.")
-    return open_result_store(get_data_directory()).history(identity, limit)
+    return open_result_store(get_data_directory()).history(
+        identity, limit, before, search
+    )
 
 
 def record_unstarted_run(task: Result, state: str, trigger: str, error: str) -> Result:

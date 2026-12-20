@@ -177,7 +177,9 @@ class ResultRepository(Protocol):
     def pending(self, run_id: str, after: int) -> list[Result]: ...
     def action_checkpoint(self, run_id: str, result: Result, phase: str) -> None: ...
     def delete_task(self, task_id: str) -> None: ...
-    def history(self, task_id: str, limit: int) -> list[Result]: ...
+    def history(
+        self, task_id: str, limit: int, before: str = "", search: str = ""
+    ) -> list[Result]: ...
     def state(self, run_id: str) -> Result: ...
     def page(self, run_id: str, filters: Result, limit: int) -> Result: ...
     def review(
@@ -311,12 +313,37 @@ class SQLiteResultStore:
                 ),
             )
 
-    def history(self, task_id: str, limit: int) -> list[Result]:
+    def history(
+        self, task_id: str, limit: int, before: str = "", search: str = ""
+    ) -> list[Result]:
         """Fetch recent run metadata using an index instead of directory sorting."""
+        conditions = ["task_id=?"]
+        params = [task_id]
+        if before:
+            conditions.append(
+                "(started_at,id)<(SELECT started_at,id FROM runs WHERE task_id=? AND id=?)"
+            )
+            params.extend([task_id, before])
+        if search.strip():
+            fields = [
+                "id",
+                "state",
+                "started_at",
+                "json_extract(snapshot,'$.settings.engine')",
+                "json_extract(snapshot,'$.settings.model')",
+            ]
+            conditions.append(
+                "("
+                + " OR ".join(f"instr(lower({field}),lower(?))" for field in fields)
+                + ")"
+            )
+            params.extend([search.strip()] * len(fields))
         with self.lock:
             rows = self.connection.execute(
-                "SELECT snapshot FROM runs WHERE task_id=? ORDER BY started_at DESC,id DESC LIMIT ?",
-                (task_id, limit),
+                "SELECT snapshot FROM runs WHERE "
+                + " AND ".join(conditions)
+                + " ORDER BY started_at DESC,id DESC LIMIT ?",
+                (*params, limit),
             ).fetchall()
             return [
                 {**json.loads(row["snapshot"]), "pagedResults": True} for row in rows

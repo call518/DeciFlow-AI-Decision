@@ -1177,8 +1177,19 @@ async def handle_task_operation(request: Request) -> Response:
                     await job.stop()
             return _json(200, {"enabled": updated["enabled"]})
         if operation == "runs":
+            runs = await anyio.to_thread.run_sync(
+                task_runs,
+                identity,
+                51,
+                request.query_params.get("before", ""),
+                request.query_params.get("search", ""),
+            )
             return _json(
-                200, {"runs": await anyio.to_thread.run_sync(task_runs, identity)}
+                200,
+                {
+                    "runs": runs[:50],
+                    "next": runs[49]["jobId"] if len(runs) > 50 else None,
+                },
             )
         if operation in {"pause", "resume"}:
             job = active_task_job(identity)

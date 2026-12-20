@@ -1227,21 +1227,35 @@ async function handleDeleteTask(task) {
     renderTasks();
   }catch(error){handleMessage('task-message',error.message,true);}
 }
-async function handleTaskHistory(task) {
+async function handleTaskHistory(task, search="", cursors=[]) {
   await Promise.resolve();
   const selection=inlineViews.get('task-history');
   if(selection?.key!==task.id)return;
   try {
-    const response=await fetch(`/api/tasks/${task.id}/runs`,{method:'POST'});const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
+    const revision=selection.revision=(selection.revision || 0)+1;
+    const params=new URLSearchParams();
+    if(search)params.set('search',search);
+    if(cursors.length)params.set('before',cursors.at(-1));
+    const response=await fetch(`/api/tasks/${task.id}/runs`+(params.toString()?'?'+params:''),{method:'POST'});const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
     const current=inlineViews.get('task-history');
-    if(!current || current.key!==task.id || (selection && current!==selection))return;
+    if(current!==selection || selection.revision!==revision)return;
     const view=$('task-history');view.replaceChildren();
     const header=element('div','','card-title');
-    const refresh=element('button','Refresh','quiet');refresh.type='button';refresh.onclick=()=>handleTaskHistory(task);
-    header.append(element('h3',`${task.name} · Latest 50 Executions`),refresh);view.append(header);
+    header.append(element('h3',task.name+' · History'));
+    const form=element('form','','history-search');
+    const input=element('input','');input.type='search';input.value=search;
+    input.placeholder='Run ID, UTC Date, State, Engine or Model';input.setAttribute('aria-label',input.placeholder);
+    const submit=element('button','Search','quiet');submit.type='submit';
+    form.onsubmit=event=>{event.preventDefault();return handleTaskHistory(task,input.value.trim());};
+    form.append(input,submit);
+    for(const [label,stack,disabled] of [['Refresh',[],false],['Previous',cursors.slice(0,-1),!cursors.length],['Next',[...cursors,data.next],!data.next]]){
+      const button=element('button',label,'quiet');button.type='button';button.disabled=disabled;
+      button.onclick=()=>handleTaskHistory(task,search,stack);form.append(button);
+    }
+    header.append(form);view.append(header);
     const table=element('table','','action-list run-history');const head=element('tr','');for(const title of ['Started','Finished','Trigger','Decision Engine','Requested Model','State','Results','Manage'])head.append(element('th',title));table.append(head);
     for(const run of data.runs){const row=element('tr','');const metadata=runEngineMetadata(run.settings);row.append(element('td',`${taskTime(run.startedAt,task.timezone)} (${task.timezone})`),element('td',taskTime(run.finishedAt,task.timezone)),element('td',run.settings.trigger),element('td',metadata.engine),element('td',metadata.model,'run-model'),element('td',run.state,`task-state ${run.state}`),element('td',`${run.counts?.completed || 0} chunks · ${run.counts?.failed || 0} failed requests · ${run.counts?.actionFailed || 0} failed Actions${run.error?` · ${run.error}`:''}`));const cell=element('td','');const button=element('a','View Results','quiet');button.type='button';button.onclick=()=>{followLatestTask=false;selectedTaskId=task.id;handleNavigation('main');renderTaskMonitor();return handleWatchRun(run);};handleRouteLink(button,`/runs/${encodeURIComponent(run.jobId)}`,button.onclick);cell.append(button);row.append(cell);table.append(row);}
-    view.append(table);if(!data.runs.length)view.append(element('p','No executions yet.','caption'));view.hidden=false;
+    view.append(table);if(!data.runs.length)view.append(element('p',search?'No matching executions.':'No executions yet.','caption'));view.hidden=false;
   }catch(error){handleMessage('task-message',error.message,true);}
 }
 async function handleWatchRun(job) {

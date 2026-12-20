@@ -35,7 +35,7 @@ Skipped로 기록합니다. 서로 다른 Task는 동시 실행하며 각각 엔
 자동 전환하지 않습니다.
 
 - 상태는 Running·Completed·Failed·Stopped·Skipped이며 실행 전 Task는 Idle입니다. 판정 요청 또는 Action이 하나라도 실패하면 실행은 Failed입니다.
-- History는 최근 50개 기록의 시작·종료 시각·시작 원인·저장된 Decision Engine·Requested Model·처리 수와 View Results를 제공합니다. 결과 화면에도 실행 시작 당시 엔진과 요청 모델을 표시하며 상단의 현재 서버 설정과 구분합니다.
+- History는 페이지당 50건을 표시합니다. 실행 ID, UTC 날짜(YYYY-MM-DD), 상태, 엔진 또는 모델로 검색할 수 있습니다. 각 기록의 시작·종료 시각·시작 원인·저장된 Decision Engine·Requested Model·처리 수와 View Results를 제공합니다. 결과 화면에도 실행 시작 당시 엔진과 요청 모델을 표시하며 상단의 현재 서버 설정과 구분합니다.
 - 정보가 없는 과거 기록이나 준비 완료 전 실패·건너뛴 실행은 **Not Recorded**로 표시합니다. 결과 재생은 판정·Action을 다시 실행하지 않습니다. Main은 선택한 Task의 새 실행을 따라가며 이력에서 특정 실행을 열면 해당 실행을 유지합니다.
 
 편집 내용은 다음 실행부터 적용하고 진행 중 실행은 설정 스냅샷을 유지합니다.
@@ -103,7 +103,7 @@ JSON 내보내기에 포함합니다.
 | `POST /api/tasks/<id>/run` | 수동 시작; HTTP 202로 상태·jobId 반환 |
 | `POST /api/tasks/<id>/stop` | 현재 실행 중지 |
 | `POST /api/tasks/<id>/enabled` | `{ "enabled": true/false }` 설정. false는 현재 실행도 중지 |
-| `POST /api/tasks/<id>/runs` | 최근 실행 기록 50개 |
+| `POST /api/tasks/<id>/runs` | 페이지당 50건. `search`로 검색하고 이전 기록은 `next` 값을 `before`로 전달 |
 | `POST /api/jobs/<jobId>` | 현재·보관 실행 조회 |
 | `POST /api/jobs/<jobId>/events` | NDJSON 결과 재생·수신 |
 | `POST /api/jobs/<jobId>/results` | 필터 결과 페이지와 실행 전체 집계 조회 |
@@ -159,7 +159,7 @@ Tasks에서 Run을 누르면 Main으로 자동 이동하여 해당 Task의 실�
 - Task는 저장된 작업 정의이며 Run을 누를 때마다 별도 실행 ID와 0부터 시작하는 집계를 만듭니다. Main은 선택한 실행 하나의 결과를 보여주며 Task의 평생 누적 합계가 아닙니다. Stop은 해당 실행을 끝내고, 다음 Run은 체크포인트 재개가 아닌 새 실행입니다.
 - 이전 결과·리뷰는 Tasks → History → View Results에서 확인합니다. Batch는 처음부터 다시 읽고 새 Realtime 실행은 새 입력을 감시합니다. 예를 들어 100건에서 Stop한 뒤 Run하면 이전 100건은 History에 남고 새 실행은 완료 건이 생길 때까지 0으로 보입니다.
 - 이 동작은 이전 결과 삭제를 의미하지 않습니다. 실행 간 누적 대시보드는 제공하지 않습니다. Pause/Resume와 서버 재시작 복구는 기존 실행을 이어가지만 Stop 후 Run은 새 실행입니다.
-- History는 최근 50개 실행을 표시하며, 이는 보관기간이나 자동 삭제 제한이 아닙니다.
+- History는 페이지당 50개 실행을 표시하며, 이는 보관기간이나 자동 삭제 제한이 아닙니다.
 
 
 ## Pause와 Resume

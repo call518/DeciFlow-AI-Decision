@@ -35,7 +35,7 @@ The engine is selected from server configuration at run start; Laya never falls
 back automatically to paid Jev.
 
 - Run states are Running, Completed, Failed, Stopped, and Skipped; an unexecuted Task is Idle. Any failed decision request or Action makes the run Failed.
-- History lists the latest 50 records with start/finish times, trigger, saved Decision Engine and Requested Model, counts, and View Results.
+- History shows 50 runs per page. Search by Run ID, UTC date (YYYY-MM-DD), state, engine or model. Each page lists executions with start/finish times, trigger, saved Decision Engine and Requested Model, counts, and View Results.
 - The result context also shows the run engine and requested model captured at execution start, independently of the current server settings shown at the top.
 - Missing historical metadata is **Not Recorded**, including runs that failed or were skipped before preparation completed. Replaying results never reruns decisions or Actions.
 - Main follows new runs of the selected Task unless a historical run was explicitly opened.
@@ -109,7 +109,7 @@ All endpoints require a trusted file-access UI Origin:
 | `POST /api/tasks/<id>/run` | Start manually; HTTP 202 returns run status and jobId |
 | `POST /api/tasks/<id>/stop` | Stop the active run |
 | `POST /api/tasks/<id>/enabled` | Set `{ "enabled": true/false }`; false also stops the active run |
-| `POST /api/tasks/<id>/runs` | Latest 50 run records |
+| `POST /api/tasks/<id>/runs` | 50 runs per page. Use `search` and pass `next` as `before` for older runs |
 | `POST /api/jobs/<jobId>` | Inspect live or archived run |
 | `POST /api/jobs/<jobId>/events` | Replay/follow NDJSON results |
 | `POST /api/jobs/<jobId>/results` | Query a filtered result page and run aggregates |
@@ -167,7 +167,7 @@ Clicking Run in Tasks automatically opens Main to show the selected Task results
 
 - A Task is a saved definition; each Run creates an independent execution ID and starts its counters at zero. Main displays one selected run, not a lifetime Task total. Stop ends that run; Run creates a new one rather than resuming a checkpoint.
 - Previous results and reviews remain under Tasks → History → View Results. Batch rereads from the beginning, while a new Realtime run watches new input. For example, stopping a run at 100 results and starting another leaves the old 100 in History and shows zero for the new run until it completes records. This does not delete the old results.
-- There is no cumulative cross-run dashboard. Pause/Resume and server restart recovery continue the existing run; Stop followed by Run does not. History lists the latest 50 runs; this display limit is not a retention limit.
+- There is no cumulative cross-run dashboard. Pause/Resume and server restart recovery continue the existing run; Stop followed by Run does not. History shows 50 runs per page; this display limit is not a retention limit.
 
 
 ## Pause And Resume

@@ -67,6 +67,7 @@ function workspace(events, status, storage = { getItem: () => null, setItem() {}
     setAttribute(name, value) { this.attributes[name] = value; },
   });
   const context = vm.createContext({
+    URLSearchParams,
     Prism:prismRuntime.Prism, crypto: webcrypto, structuredClone, systemProfile, profileFixture, systemResult, sampleProfileIds,
     ...(navigation ? { location: navigation, addEventListener: (name, handler) => listeners.set(name, handler) } : {}),
     document: {
@@ -4321,6 +4322,10 @@ test('History shows each saved engine and requested model instead of current ser
   assert.equal(table.children[3].children[3].textContent,'Not Recorded');
   assert.equal(table.children[3].children[4].textContent,'Not Recorded');
   assert.deepEqual(calls,['/api/tasks/one/runs']);
+  const search=nodes.get('task-history').children[0].children[1];
+  search.children[0].value='archived jev';
+  await search.onsubmit({preventDefault(){}});
+  assert.equal(calls.at(-1),'/api/tasks/one/runs?search=archived+jev');
 });
 
 test('Reopened paged results retain their original engine and model through refresh and run switches', async () => {

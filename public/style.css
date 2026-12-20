@@ -1798,3 +1798,6 @@ a.quiet[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: no
   #task-list .task-table .action-list-controls > * { margin: 0; }
   #task-list .task-table td { min-width: 0; }
 }
+
+.history-search { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.history-search input { flex: 1 1 290px; min-width: 0; }
