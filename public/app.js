@@ -1208,9 +1208,49 @@ function handleViewTask(task) {
         hosts.append(element('span',host?.name || id,'task-target-host'));
       }
     }else hosts.append(element('span',isHdfsSource(definition)?hdfsEndpoint(definition):'DeciFlow (Local)','task-target-host'));
-    targets.append(hosts);fields.insertBefore(targets,fields.children[3]);card.append(fields);sources.append(card);
+    targets.append(hosts);fields.insertBefore(targets,fields.children[3]);card.append(fields);
+    if(definition && source.profile)card.append(taskSampleTest(task,source));
+    sources.append(card);
   }
   container.append(sources);view.append(container);view.hidden=false;
+}
+function taskSampleTest(task,source) {
+  const panel=element('div','','task-sample');
+  const host=element('select','');host.setAttribute('aria-label','Test Host');
+  for(const id of source.hostIds || [])host.append(new Option(sshHosts.find(item=>item.id===id)?.name || id,id));
+  if(source.hostIds?.length)panel.append(host);
+  const preview=element('button','Preview Sample','quiet'),test=element('button','Test Decision','quiet');
+  preview.type=test.type='button';test.hidden=true;
+  const input=element('pre',''),output=element('pre','');
+  output.setAttribute('role','status');
+  host.onchange=()=>{test.hidden=true;input.textContent=output.textContent='';};
+  panel.append(preview,test,input,output);
+  async function request(path,body) {
+    preview.disabled=test.disabled=host.disabled=true;
+    try {
+      const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await readApiJsonResponse(response);
+      if(!response.ok)throw new Error(data.error);
+      return data;
+    }finally{preview.disabled=test.disabled=host.disabled=false;}
+  }
+  preview.onclick=async()=>{
+    host.onchange();output.textContent='Reading one sample…';
+    try{
+      const data=await request('/api/criteria/samples',{sourceId:source.sourceId,chunkEvents:source.chunkEvents,hostIds:source.hostIds?.length?[host.value]:[],sampleCount:1});
+      input.textContent=data.samples[0];output.textContent='Review the input before sending it. No Action will run.';test.hidden=false;
+    }catch(error){output.textContent=error.message;}
+  };
+  test.onclick=async()=>{
+    const selected=engine;
+    if(!await handleConfirmMaintenance('Test Decision', 'Send this sample and the saved Criteria to '+(selected==='jev'?'Jev (API charges apply)':'Laya')+'? No Action or run history will be created.','Test Decision'))return;
+    output.textContent='Testing…';
+    try{
+      const data=await request('/api/tasks/'+task.id+'/test',{sourceId:source.sourceId,profile:source.profile,engine:selected,input:input.textContent});
+      output.textContent=[data.engine+' · '+data.model,...Object.entries(data.decisions).map(([id,answer])=>id+' = '+decisionScalar(answer))].join('\n');
+    }catch(error){output.textContent=error.message;}
+  };
+  return panel;
 }
 async function handleDeleteTask(task) {
   if(!await handleConfirmDelete('Task', task.name, 'The Task, all run history, results, and reviewer corrections will be permanently deleted. Original source files are kept. This cannot be undone.', task.id))return;

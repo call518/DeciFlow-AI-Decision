@@ -1801,3 +1801,9 @@ a.quiet[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: no
 
 .history-search { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 100%; }
 .history-search input { flex: 1 1 290px; min-width: 0; }
+
+.task-sample { padding: 0 16px 12px; min-width: 0; }
+.task-sample select { width: auto; max-width: 100%; }
+.task-sample button { margin: 3px; }
+.task-sample pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16em; overflow: auto; }
+.task-sample pre:empty { display: none; }

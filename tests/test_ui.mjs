@@ -5414,3 +5414,23 @@ test('Action failure shortcut clears processing filters and includes interruptio
   action.value='interrupted';action.onchange();assert.deepEqual(logs(nodes),['log-0']);
   action.value='none';action.onchange();assert.deepEqual(logs(nodes),['log-1']);
 });
+
+test('Task preview sends only the confirmed sample to the decision test',async()=>{
+  const {context,nodes}=workspace([]);await new Promise(resolve=>setImmediate(resolve));
+  const calls=[];
+  context.fetch=async(path,options)=>{
+    calls.push([path,JSON.parse(options.body)]);
+    return {ok:true,json:async()=>({samples:['one'],engine:'laya',model:'sample',decisions:{category:{choice:'normal'}}})};
+  };
+  const panel=vm.runInContext("taskSampleTest({id:'one'},{sourceId:'s',profile:'p',actionId:'action',chunkEvents:3})",context);
+  assert.equal(calls.length,0);
+  await panel.children[0].onclick();
+  assert.deepEqual(calls,[['/api/criteria/samples',{sourceId:'s',chunkEvents:3,hostIds:[],sampleCount:1}]]);
+  context.document.getElementById('maintenance-dialog').showModal=()=>{};
+  const pending=panel.children[1].onclick();
+  assert.equal(calls.length,1);
+  const dialog=nodes.get('maintenance-dialog');dialog.returnValue='approve';dialog.onclose();await pending;
+  assert.equal(calls[1][0],'/api/tasks/one/test');
+  assert.equal(calls[1][1].input,'one');
+  assert.match(panel.children.at(-1).textContent,/category = normal/);
+});

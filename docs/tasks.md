@@ -4,6 +4,8 @@
 
 A **Task** saves an execution configuration; each start creates a separate **run**.
 
+In **Tasks → View**, select an SSH host if needed and click **Preview Sample**. This scans existing files for one random eligible chunk, even for Realtime. Check the input, then confirm **Test Decision** to send it to the current engine with the saved Criteria. Jev charges may apply. This does not start a run, save history or execute an Action.
+
 1. Register Sources.
 2. Add a Task with a name, mode, and Source assignments: Criteria, Events/Chunk, optional Action, and source Hosts for Remote File.
 3. Enable the Task; new Tasks default to **Disabled**.

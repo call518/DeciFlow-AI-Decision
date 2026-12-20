@@ -766,3 +766,32 @@ async def test_new_task_defaults_to_disabled(task_setup: Result) -> None:
     states = {item["id"]: item["enabled"] for item in load_tasks()}
     assert states[task["id"]] is False
     assert states[task_setup["task"]["id"]] is True
+
+
+@pytest.mark.parametrize("engine", ["laya", "jev"])
+async def test_sample_decision_requires_engine_confirmation_and_never_runs_task(
+    task_setup: Result, monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    task = task_setup["task"]
+    monkeypatch.setenv("DECISION_ENGINE", engine)
+    calls = []
+
+    async def classify(text: str, *args: object) -> Result:
+        calls.append(text)
+        return {"decisions": {"category": {"choice": "normal"}}}
+
+    monkeypatch.setattr(server, "classify_log", classify)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://localhost",
+        headers={"Origin": "http://localhost"},
+    ) as client:
+        url = f"/api/tasks/{task['id']}/test"
+        body = {**task["sources"][0], "input": "one", "engine": engine}
+        for invalid in [{"engine": "changed"}, {"profile": "missing"}, {"input": ""}]:
+            assert (await client.post(url, json={**body, **invalid})).status_code == 409
+        response = await client.post(url, json=body)
+        assert response.status_code == 200, response.text
+        assert response.json()["engine"] == engine
+    assert calls == ["one"]
+    assert not task_runs(task["id"]) and not JOBS

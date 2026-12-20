@@ -4,6 +4,8 @@
 
 **Task**는 실행 설정이며 시작할 때마다 별도 **run(실행)**을 생성합니다.
 
+**Tasks → View**에서 필요한 경우 SSH 호스트를 선택하고 **Preview Sample**을 누릅니다. Realtime도 기존 파일을 읽어 무작위 표본 한 건을 표시합니다. 입력을 확인한 뒤 **Test Decision**을 승인하면 저장된 Criteria와 함께 현재 엔진으로 전송합니다. Jev는 비용이 발생할 수 있습니다. 실행 이력을 만들거나 Action을 실행하지 않습니다.
+
 1. Source를 등록합니다.
 2. 이름·모드와 Source별 설정을 지정해 Task를 저장합니다. 설정에는 Criteria·Events/Chunk·선택적 Action·Remote File 소스 Hosts가 포함됩니다.
 3. Task를 활성화합니다. 새 Task는 기본 **Disabled**입니다.

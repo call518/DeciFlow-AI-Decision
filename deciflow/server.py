@@ -64,7 +64,11 @@ from deciflow.config_store import (
     registry_tag,
 )
 from deciflow.configured_sources import follow_configured, read_configured
-from deciflow.criteria_generation import generate_criteria, preview_samples
+from deciflow.criteria_generation import (
+    MAX_SAMPLE_BYTES,
+    generate_criteria,
+    preview_samples,
+)
 from deciflow.diagnostics import log_failure
 from deciflow.hdfs_sources import (
     prepare_hdfs_sources,
@@ -1189,6 +1193,52 @@ async def handle_task_operation(request: Request) -> Response:
                 if job:
                     await job.stop()
             return _json(200, {"enabled": updated["enabled"]})
+        if operation == "test":
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError("Select a sample.")
+            source = next(
+                (
+                    item
+                    for item in task["sources"]
+                    if item["sourceId"] == body.get("sourceId")
+                ),
+                None,
+            )
+            profile = body.get("profile")
+            if (
+                not source
+                or not profile
+                or source.get("profile") != profile
+                or profile not in PROFILES
+            ):
+                raise ValueError("Check the saved Source and Criteria before testing.")
+            text = body.get("input")
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or len(text.encode()) > MAX_SAMPLE_BYTES
+            ):
+                raise ValueError("Select one valid sample.")
+            engine = get_engine()
+            if body.get("engine") != engine.name:
+                raise ValueError(
+                    "The engine changed. Reload and confirm the test again."
+                )
+            if engine.name == "jev" and not engine.api_key:
+                raise ValueError("Set JEV_API_KEY on the server.")
+            snapshot = deepcopy(PROFILES)
+            with use_profile_snapshot(snapshot):
+                async with httpx.AsyncClient(timeout=engine.timeout) as client:
+                    result = await classify_log(text, engine, client, profile)
+            return _json(
+                200,
+                {
+                    "engine": engine.name,
+                    "model": engine.model,
+                    "decisions": result["decisions"],
+                },
+            )
         if operation == "runs":
             runs = await anyio.to_thread.run_sync(
                 task_runs,
@@ -1994,6 +2044,7 @@ app = Starlette(
         Route("/api/delete-check", handle_delete_check, methods=["POST"]),
         Route("/api/tasks", handle_tasks, methods=["POST", "PUT", "DELETE"]),
         Route("/api/tasks/{task_id}/enabled", handle_task_operation, methods=["POST"]),
+        Route("/api/tasks/{task_id}/test", handle_task_operation, methods=["POST"]),
         Route("/api/tasks/{task_id}/run", handle_task_operation, methods=["POST"]),
         Route("/api/tasks/{task_id}/pause", handle_task_operation, methods=["POST"]),
         Route("/api/tasks/{task_id}/resume", handle_task_operation, methods=["POST"]),
