@@ -8,7 +8,7 @@ Before running Compose commands, select the environment file with `export DECIFL
 
 - On first initialization or after Reset DeciFlow, **Sample Elasticsearch** is registered with Python **3.12**, module **elasticsearch**, and code that writes each result to `http://host.docker.internal:9200`, index `deciflow`, adding a UTC `@timestamp`.
 - Startup automatically creates its script and venv and installs Python and its module before Tasks start. Initial setup requires package download access and can delay startup.
-- If preparation fails, Actions shows **Not ready** with the error; use **Save & Prepare Environments** to retry, or restart DeciFlow. The sample code is not executed during setup. Saved edits and deletions are preserved on later starts.
+- If preparation fails, Actions shows **Not Ready** with the error; use **Save & Prepare Environments** to retry, or restart DeciFlow. The sample code is not executed during setup. Saved edits and deletions are preserved on later starts.
 - In Compose, `host.docker.internal` resolves to the Docker host gateway. For direct Python execution, use a hostname reachable from the DeciFlow host.
 
 ## Managing Actions
@@ -39,8 +39,8 @@ and environment markers are not supported. Leave modules empty for code using
 only the standard library. Each handler reads the decision with
 `result = json.load(sys.stdin)`; the initial editor includes a runnable template.
 
-**Status** shows environment readiness: Ready when the script, Python interpreter, dependency lock and installation marker exist,
-Preparing... during preparation, or Not ready for missing/incomplete environments.
+**Status** shows environment readiness: Environment Ready confirms local setup only, without testing the destination. It requires that the script, Python interpreter, dependency lock and installation marker exist,
+Preparing... during preparation, or Not Ready for missing/incomplete environments.
 Actions using external Python show External. Saving/resetting displays
 Preparing...; pending statuses refresh automatically until preparation ends.
 The editor also displays preparation status.
@@ -106,7 +106,7 @@ Action.
 
 You can copy the [Python handler example](../examples/action_print.py) into the editor.
 
-- Exit code 0 means success. DeciFlow displays `actionExecution` with the name, status, exit code, and duration; failed stderr is retained up to 4 KiB. Stdout is discarded, so scripts must write their own files or call their integrations.
+- Exit code 0 means success. DeciFlow displays `actionExecution` with the name, status, exit code, and duration; failed stderr is retained up to 4 KiB, keeping the beginning and end with a truncation marker. Stdout is discarded, so scripts must write their own files or call their integrations.
 - Actions execute sequentially per run, with a 30-second timeout and no automatic retry. A slow Action delays result delivery and reduces throughput; failure is recorded without stopping subsequent decisions.
 - **Stop** cancels the current Action process; browser disconnects leave UI jobs running. Cancellation cannot undo external effects. Scripts must manage any subprocesses they spawn.
 - Task run history stores Action outcomes on disk and exposes them in the UI and JSON export. This is execution history, without a durable Action queue or automatic retries.

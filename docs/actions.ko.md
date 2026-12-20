@@ -8,7 +8,7 @@ Compose 명령을 실행하기 전에 `export DECIFLOW_ENV_PATH="$HOME/.config/d
 
 - 최초 초기화 또는 Reset DeciFlow 후 **Sample Elasticsearch**를 자동 등록합니다.
 - Python **3.12**, 모듈 **elasticsearch**를 사용하며 결과에 UTC `@timestamp`를 추가해 `http://host.docker.internal:9200`의 `deciflow` 인덱스에 저장하는 코드입니다. Task 시작 전에 스크립트·venv를 자동 생성하고 Python·모듈을 설치합니다.
-- 최초 준비에는 다운로드 연결이 필요하며 서버 기동이 지연될 수 있습니다. 실패하면 Actions에 **Not ready**와 오류를 표시합니다. **Save & Prepare Environments** 또는 DeciFlow 재시작으로 재시도할 수 있습니다.
+- 최초 준비에는 다운로드 연결이 필요하며 서버 기동이 지연될 수 있습니다. 실패하면 Actions에 **Not Ready**와 오류를 표시합니다. **Save & Prepare Environments** 또는 DeciFlow 재시작으로 재시도할 수 있습니다.
 - 준비 과정에서 샘플 코드를 실행하지는 않습니다. 이후 수정·삭제한 설정은 재기동 시 보존합니다. Compose에서 `host.docker.internal`은 Docker 호스트 게이트웨이를 가리킵니다. Python 직접 실행 시에는 DeciFlow 호스트에서 접근 가능한 주소로 수정하세요.
 
 ## Action 관리
@@ -38,7 +38,7 @@ Action 등록과 할당:
 코드에서는 `result = json.load(sys.stdin)`으로 판정을 받습니다.
 새 편집기에는 실행 가능한 기본 템플릿이 제공됩니다.
 
-- **Status**는 환경 상태를 표시합니다. Ready는 스크립트·Python 실행 파일·의존성 잠금 파일·설치 완료 표시가 모두 존재하는 상태, Preparing...은 준비 중, Not ready는 환경 누락·불완전 상태입니다.
+- **Status**는 환경 상태를 표시합니다. Environment Ready는 외부 연결 확인 없이 스크립트·Python 실행 파일·의존성 잠금 파일·설치 완료 표시가 모두 존재하는 상태, Preparing...은 준비 중, Not Ready는 환경 누락·불완전 상태입니다.
 - 외부 Python을 사용하는 Action은 External입니다. 저장·Reset 중에는 Preparing...을 표시하며, 준비 중인 상태가 있으면 완료될 때까지 자동 갱신합니다. 편집 화면에도 상태를 표시합니다.
 
 - DeciFlow의 PATH에 `uv`가 있고 영구 저장 경로에 쓰기 권한이 있어야 합니다. `uv venv --seed`, `uv add`, `uv sync`로 독립 환경을 준비합니다. Python·패키지 설치에는 네트워크 접근이 필요할 수 있습니다.
@@ -94,7 +94,7 @@ Action 실패로 표시합니다. 중복 패턴은 프로필, 청크 크기, Act
 
 [Python 핸들러 예제](../examples/action_print.py)를 편집기에 복사해 사용할 수 있습니다.
 
-- 종료 코드 0은 성공입니다. DeciFlow는 이름, 상태, 종료 코드, 실행 시간을 `actionExecution`으로 표시하며 실패한 실행의 stderr를 최대 4 KiB 보관합니다. stdout은 버리므로 스크립트에서 직접 파일을 저장하거나 외부 시스템을 호출해야 합니다.
+- 종료 코드 0은 성공입니다. DeciFlow는 이름, 상태, 종료 코드, 실행 시간을 `actionExecution`으로 표시하며 실패한 실행의 stderr를 최대 4 KiB 보관합니다. 초과하면 앞뒤를 보존하고 중간에 생략 표시를 넣습니다. stdout은 버리므로 스크립트에서 직접 파일을 저장하거나 외부 시스템을 호출해야 합니다.
 - Action은 실행 단위별로 순차 처리하며 시간 제한은 30초이고 자동 재시도는 없습니다. 느린 Action은 결과 전달을 늦추고 처리량을 낮춥니다. 실패를 기록한 뒤 다음 판정을 계속 처리합니다.
 - **Stop**은 현재 Action 프로세스를 취소하지만 브라우저 연결이 끊겨도 UI 작업은 계속 실행합니다. 취소 시 이미 발생한 외부 동작은 되돌리지 못합니다. 스크립트가 생성한 하위 프로세스는 직접 관리해야 합니다.
 - Task 실행 이력은 Action 실행 결과를 디스크에 저장하고 UI·JSON 내보내기로 제공합니다. 영구 Action 작업 큐나 자동 재시도는 제공하지 않습니다.

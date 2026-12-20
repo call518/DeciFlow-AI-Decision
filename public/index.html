@@ -233,7 +233,7 @@
         <div class="card-title"><h2>Python Actions</h2><button id="add-action" type="button" class="quiet">Add Action</button></div>
         <p class="caption">Each handler receives one successful decision JSON on stdin. Add or edit an Action, then save to prepare its environment. Deletions apply when you save. Scripts run with DeciFlow permissions. Timeout: 30 seconds; no automatic retries.</p>
         <div class="action-search-row"><label for="action-search">Search by Name</label><input id="action-search" type="search" placeholder="Action name…"></div>
-        <p class="caption">Reset venv deletes the current virtual environment and rebuilds it using saved settings and locked dependencies.</p>
+        <p class="caption">Environment Ready confirms local setup only. It does not test the destination. Reset venv deletes the current virtual environment and rebuilds it using saved settings and locked dependencies.</p>
         <div id="action-registry"></div>
         </div>
         <section id="action-view" class="configuration-view" hidden aria-label="Action configuration"></section>

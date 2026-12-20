@@ -184,6 +184,19 @@ async def test_error_output_is_bounded(tmp_path: Path) -> None:
     result = await actions.run_action(action, {})
     assert result["exitCode"] == 9
     assert len(result["error"]) == 4096
+    assert "truncated" in result["error"]
+
+
+@pytest.mark.anyio
+async def test_long_error_keeps_utf8_context_and_final_exception(tmp_path: Path) -> None:
+    action = make_action(
+        tmp_path,
+        "import sys\nsys.stderr.write('Start' + '가' * 4000 + 'FinalError')\n"
+        "raise SystemExit(1)\n",
+    )
+    message = (await actions.run_action(action, {}))["error"]
+    assert message.startswith("Start") and message.endswith("FinalError")
+    assert "�" not in message and len(message.encode()) <= 4096
 
 
 @pytest.fixture(scope="session")

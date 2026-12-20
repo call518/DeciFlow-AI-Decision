@@ -507,8 +507,22 @@ async def _read_output(stream: ByteReceiveStream | None, limit: int = 0) -> str:
     if stream is None:
         return ""
     output = bytearray()
+    truncated = False
+    head = limit // 2
     async for chunk in stream:
-        output.extend(chunk[: max(0, limit - len(output))])
+        if not limit:
+            continue
+        output.extend(chunk)
+        if len(output) > limit:
+            del output[head : head + len(output) - limit]
+            truncated = True
+    if truncated:
+        marker = "\n[stderr truncated]\n"
+        return (
+            output[:head].decode("utf-8", errors="ignore")
+            + marker
+            + output[head + len(marker) :].decode("utf-8", errors="ignore")
+        )
     return output.decode("utf-8", errors="replace")
 
 

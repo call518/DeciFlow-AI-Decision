@@ -1431,7 +1431,7 @@ function renderActions() {
   $('action-list').hidden = editingAction !== null;
   const editorStatus = preparingActions ? 'preparing' : registeredActions[editingAction]?.environmentStatus || 'not_ready';
   $('action-environment-status').hidden = editingAction === null || $('action-editor').hidden === true;
-  $('action-environment-status').textContent = { ready: 'Ready', preparing: 'Preparing...', not_ready: 'Not ready', external: 'External' }[editorStatus];
+  $('action-environment-status').textContent = { ready: 'Environment Ready', preparing: 'Preparing...', not_ready: 'Not Ready', external: 'External' }[editorStatus];
   $('action-environment-status').className = `action-status ${editorStatus}`;
   $('action-registry').replaceChildren();
   const query = $('action-search').value.trim().toLowerCase();
@@ -1448,7 +1448,7 @@ function renderActions() {
     for (const value of [action.name, action.pythonVersion || 'External', modules || 'Standard library']) row.append(element('td', value));
     const state = action.pythonVersion && preparingActions && (index === preparingActionIndex || (preparingActionIndex === null && action.environmentStatus === 'not_ready')) ? 'preparing' : action.environmentStatus || (action.pythonVersion ? 'not_ready' : 'external');
     const status = element('td', '', 'action-status-cell');
-    const badge = element('span', { ready: 'Ready', preparing: 'Preparing...', not_ready: 'Not ready', external: 'External' }[state], `action-status ${state}`);
+    const badge = element('span', { ready: 'Environment Ready', preparing: 'Preparing...', not_ready: 'Not Ready', external: 'External' }[state], `action-status ${state}`);
     badge.setAttribute('role', 'status'); status.append(badge);
     if (state === 'not_ready' && action.preparationError) status.append(element('div', action.preparationError, 'error-message'));
     row.append(status);
