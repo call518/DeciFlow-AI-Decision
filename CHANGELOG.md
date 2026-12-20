@@ -4,6 +4,13 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Release dates use UTC. Each release lists non-merge commits that changed
 files other than CHANGELOG.md, ordered by UTC author time, newest first.
 
+## [0.8.0](https://github.com/call518/DeciFlow-AI-Decision/compare/0.7.9...0.8.0) - 2026-12-20
+
+- docs: showcase DeciFlow use cases, key features, and AI engine performance ([77e6acb](https://github.com/call518/DeciFlow-AI-Decision/commit/77e6acb2e756227c643392d35899881d0edb72af))
+- chore: rename Docker Compose project and clarify OAuth2-Proxy management ([527e312](https://github.com/call518/DeciFlow-AI-Decision/commit/527e3126231feef1770d5de1f0c95c92a87f98c7))
+- Update uv.lock ([58d49a3](https://github.com/call518/DeciFlow-AI-Decision/commit/58d49a36ac1098d226cf30eb6ffbfdb073c978ac))
+- deps(deps-dev): bump laya from 0.5.12 to 0.6.0 ([319a0fe](https://github.com/call518/DeciFlow-AI-Decision/commit/319a0fe2cf907980cd643cf37838bea610cf2746))
+
 ## [0.7.9](https://github.com/call518/DeciFlow-AI-Decision/compare/0.7.8...0.7.9) - 2026-12-11
 
 - feat(release): generate changelog from release tags ([e0751f6](https://github.com/call518/DeciFlow-AI-Decision/commit/e0751f6496675859b132e9bc1d96ab0a2e3e76ba))
