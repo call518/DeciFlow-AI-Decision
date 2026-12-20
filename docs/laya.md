@@ -87,6 +87,8 @@ urgency (`score`), and work-ticket need (`noul`) questions. The classifier valid
 all three answers; expected-label comparisons measure **category only**.
 The script does not measure urgency or ticket-probability accuracy and refuses Jev.
 
+Append `--compare-criteria before.json after.json` to evaluate the same cases twice per model. Use two single-profile JSON files shaped like `deciflow/profiles/general.json` with the same five category IDs. These definitions override case profiles. Compare the `before` and `after` confusion matrices, failures and truncations. `improved` and `regressed` list one-based case numbers where correctness changed. Reports contain input and Criteria text. Keep them private.
+
 ### Run an evaluation
 
 Set `DECISION_ENGINE=laya` and choose `LAYA_MODEL` in `.env`. The model must be

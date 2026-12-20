@@ -87,6 +87,8 @@ DeciFlow는 모델 학습·확률 보정·네이티브 추론 배치·실제 서
 정답 라벨과의 비교는 **분류 범주만** 평가합니다.
 긴급도·티켓 확률의 정확도는 측정하지 않으며 Jev 호출은 거부합니다.
 
+명령에 `--compare-criteria before.json after.json`을 추가하면 동일 표본을 모델별로 두 번 평가합니다. `deciflow/profiles/general.json`과 같은 형식으로 범주 ID 5개가 동일한 단일 프로필 파일 두 개를 준비합니다. 각 사례의 프로필 대신 이 파일을 사용합니다. `before`와 `after`의 혼동표·실패·잘림 건수를 비교하세요. `improved`와 `regressed`는 정답 여부가 바뀐 사례 번호이며 1부터 시작합니다. 보고서에는 입력과 Criteria 원문이 있으므로 비공개로 보관하세요.
+
 ### 평가 실행
 
 `.env`에서 `DECISION_ENGINE=laya`와 `LAYA_MODEL`을 설정하세요.
