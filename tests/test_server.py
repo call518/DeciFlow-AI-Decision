@@ -37,6 +37,10 @@ async def test_assets_and_status(monkeypatch: pytest.MonkeyPatch) -> None:
         for path in [
             "/",
             "/app.js",
+            "/i18n.js",
+            "/locales/en.json",
+            "/locales/ko.json",
+            "/vendor/i18next/i18next-25.6.3.min.js",
             "/stream.js",
             "/vendor/prism/prism-python-1.30.0.min.js",
             "/style.css",

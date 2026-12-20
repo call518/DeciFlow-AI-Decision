@@ -99,6 +99,15 @@ async def test_configuration_api_requires_origin_and_never_returns_keys(
         assert response.status_code == 200
         assert "private-synthetic-value" not in response.text
         assert response.json()["credentials"]["OPENAI_API_KEY"] is True
+        localized = await client.post(
+            "/api/configuration", headers={"Accept-Language": "ko"}
+        )
+        assert localized.status_code == 200
+        assert "private-synthetic-value" not in localized.text
+        engine = localized.json()["fields"][0]
+        assert engine["key"] == "DECISION_ENGINE"
+        assert "판정 엔진" in engine["reference"]
+        assert engine["value"] == response.json()["fields"][0]["value"]
         response = await client.put(
             "/api/configuration",
             json={

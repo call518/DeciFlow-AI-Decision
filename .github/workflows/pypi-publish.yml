@@ -36,7 +36,7 @@ jobs:
         run: uv sync --frozen --group dev
 
       - name: Test Browser UI Logic
-        run: node --test tests/test_ui.mjs
+        run: node --test tests/test_ui.mjs tests/test_analysis_ui.mjs tests/test_i18n.mjs
 
       - name: Run Pytest
         run: uv run --frozen pytest -ra

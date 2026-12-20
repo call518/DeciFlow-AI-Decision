@@ -129,6 +129,7 @@ DeciFlow는 이벤트를 읽고 Laya 또는 Jev에 Task의 Criteria를 적용한
 
 ## 주요 기능
 
+- **화면 언어** — **Settings → Configurations → User Interface**에서 영어 또는 한국어를 선택하세요. 이 브라우저에 선택이 저장되며 새 AI 분석 창에도 적용됩니다.
 - **AI Analysis:** 선택한 결과의 입력·실행 당시 기준을 이동·크기 조절이 가능한 별도 팝업 창에서 검토합니다.
   별도 OpenAI 분석 모델 설정이 필요하며 API 비용이 발생합니다.
   [결과 분석](docs/results.ko.md#ai-analysis)을 참고하세요.

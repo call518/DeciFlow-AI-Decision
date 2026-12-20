@@ -43,6 +43,7 @@ from deciflow.actions import (
     use_actions,
 )
 from deciflow.app_settings import load_settings, save_settings
+from deciflow.chunks import chunk_input
 from deciflow.classifier import (
     EXECUTION_CONTROL,
     ExecutionControl,
@@ -137,6 +138,13 @@ DEFAULT_LOG_DIR = "/var/log/deciflow"
 HEADERS = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/i18n.js": ("i18n.js", "text/javascript"),
+    "/vendor/i18next/i18next-25.6.3.min.js": (
+        "vendor/i18next/i18next-25.6.3.min.js",
+        "text/javascript",
+    ),
+    "/locales/en.json": ("locales/en.json", "application/json"),
+    "/locales/ko.json": ("locales/ko.json", "application/json"),
     "/app.js": ("app.js", "text/javascript"),
     "/stream.js": ("stream.js", "text/javascript"),
     "/analysis.html": ("analysis.html", "text/html"),
@@ -373,10 +381,9 @@ async def handle_events(
         for index in range(0, len(logs), chunk_events):
             events = logs[index : index + chunk_events]
             yield {
-                "input": "\n".join(events),
+                **chunk_input(events),
                 "profile": profile,
                 "chunkEvents": chunk_events,
-                "eventCount": len(events),
                 "lineCount": sum(len(event.splitlines()) for event in events),
             }
 
@@ -1695,7 +1702,9 @@ async def handle_configuration(request: Request) -> Response:
         settings = await anyio.to_thread.run_sync(
             partial(save_settings, values) if request.method == "PUT" else load_settings
         )
-        metadata = await anyio.to_thread.run_sync(configuration_description)
+        metadata = await anyio.to_thread.run_sync(
+            configuration_description, request.headers.get("accept-language", "en")
+        )
         return _json(200, {**settings, **metadata})
     except (ValueError, TypeError, OSError) as error:
         if isinstance(error, OSError):

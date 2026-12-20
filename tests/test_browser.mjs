@@ -24,15 +24,33 @@ const result = {
   decisionDefinitions: { category: profile.questions.category },
   decisions: { category: { type: 'choice', choice: 'normal', probabilities: { normal: 1 } } },
 };
-const failed = { ...result, actionExecution: { name: 'Mock', status: 'failed', elapsedMs: 1, error: 'Test failure' } };
+const failed = { ...result, input:result.input+'\nframe\nnext', eventCount:2, eventLineCounts:[2,1], actionExecution: { name: 'Mock', status: 'failed', elapsedMs: 1, error: 'Test failure' } };
 let polls = 0;
+const analysisRequests = [];
+let settingsWrites = 0;
 const api = {
   status: { host: { hostname: 'Test', os: 'Linux', addresses: ['127.0.0.1'] }, engine: 'laya', model: 'english', configured: true, profiles: { [profile.id]: profile.label } },
+  'reset/status': {dataDirectory: '/test'},
+  configuration: { fields: [{key:'DECISION_ENGINE', group:'Engine', label:'Decision Engine', value:'laya', fallback:'laya', options:['laya','jev'], source:'Default'},
+    {key:'LAYA_CONCURRENCY', group:'Laya', label:'Concurrent Requests', value:'4', fallback:'4', source:'Default'}], overrides:{}, credentials:{}, environment:[] },
   'engine-health': { engine: 'laya', connection: 'connected' },
   actions: { actions: [] }, sources: { sources: [source] }, criteria: { profiles: { [profile.id]: profile } },
   'ssh-hosts': { hosts: [] }, 'ssh-keys': { keys: [] }, settings: { resultsPerPage: 30 },
 };
 function respond(path, query, body) {
+  if (path === 'configuration' && body.runtimeOverrides) {
+    api.configuration.overrides = body.runtimeOverrides;
+    for (const field of api.configuration.fields) {
+      field.value = body.runtimeOverrides[field.key] ?? field.fallback;
+      field.source = field.key in body.runtimeOverrides ? 'UI Override' : 'Default';
+    }
+    return api.settings;
+  }
+  if (path === 'jobs/' + run.jobId + '/analysis') {
+    analysisRequests.push(body);
+    return body.generate ? { analysis: 'Test analysis', metadata: { model: 'fixture' } }
+      : { configuration: {available:true}, resultNumber:2, context:{input:result.input} };
+  }
   if (path === 'tasks') {
     polls++;
     return { tasks: [task] };
@@ -61,23 +79,24 @@ function respond(path, query, body) {
 async function serve(req, res) {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   if (pathname.startsWith('/api/')) {
+    if (req.method === 'PUT') settingsWrites++;
     let data = '';
     for await (const chunk of req) data += chunk;
     const response = respond(pathname.slice(5), searchParams, JSON.parse(data || '{}'));
     res.writeHead(response ? 200 : 404, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(response ?? { error: 'Unexpected API ' + pathname }));
   }
-  const path = pathname === '/' ? '/index.html' : pathname;
+  const path = ['/', '/settings/configuration'].includes(pathname) ? '/index.html' : pathname;
   if (path === '/logo.png' || path === '/images/GitHub-Logo.png') {
     res.setHeader('Content-Type', 'image/png');
     return res.end(await readFile(path === '/logo.png' ? 'images/DeciFlow-Logo.png' : path.slice(1)));
   }
-  if (!/^\/(vendor\/prism\/)?[\w.-]+\.(html|css|js)$/.test(path)) {
+  if (!/^\/(vendor\/(?:prism|i18next)\/|locales\/)?[\w.-]+\.(html|css|js|json)$/.test(path)) {
     res.writeHead(404);
     return res.end();
   }
   const content = await readFile('public' + path);
-  res.setHeader('Content-Type', path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html');
+  res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html');
   res.end(content);
 }
 
@@ -123,7 +142,7 @@ function connect(chrome) {
   return { send, errors };
 }
 
-async function exercise(command, origin) {
+async function exercise(command, origin, language) {
   const evaluate = async expression => {
     const { result, exceptionDetails } = await command('Runtime.evaluate', { expression, returnByValue: true });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? expression);
@@ -155,6 +174,60 @@ async function exercise(command, origin) {
     { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await command('Runtime.enable');
   await command('Page.navigate', { url: origin });
+  const korean = language === 'ko';
+  const chooseLanguage = code => evaluate(`(() => {
+    const select = document.querySelector('#ui-language');
+    select.value = "${code}";
+    select.dispatchEvent(new Event('input', {bubbles:true}));
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  if (korean) {
+    await resize(1440);
+    await check('document.querySelector(".monitor-task-control")?.offsetWidth');
+    await click('#nav-configuration');
+    await check('document.querySelector("#runtime-configuration legend")');
+    const checkSettingsLayout = async width => {
+      await resize(width);
+      const [language, pageSize, engine] = await evaluate(`[
+        '#ui-language', '#results-per-page', '#runtime-configuration select'
+      ].map(selector => document.querySelector(selector).getBoundingClientRect().toJSON())`);
+      for (const field of [language, pageSize]) {
+        assert.ok(field.width > 0 && field.width <= 240);
+        assert.equal(field.height, engine.height);
+      }
+      assert.equal(language.left, engine.left);
+      if (width > 700) {
+        assert.equal(pageSize.top, language.top);
+        assert.ok(pageSize.left > language.right);
+      } else {
+        assert.equal(pageSize.left, language.left);
+        assert.ok(pageSize.top > language.bottom);
+      }
+    };
+    await checkSettingsLayout(1440);
+    await checkSettingsLayout(360);
+    await resize(1440);
+    await click('#disclosure-options input[value=metadata]');
+    await chooseLanguage('ko');
+    await check('document.documentElement.lang === "ko" && document.querySelector("#runtime-configuration legend")?.textContent === "엔진"');
+    await check('document.querySelector("#ui-language").value === "ko" && document.querySelector("#nav-tasks").textContent === "작업"');
+    assert.equal(settingsWrites, 0);
+    assert.ok(await evaluate('document.querySelector("#runtime-configuration label").textContent.startsWith("판정 엔진")'));
+    assert.equal(await evaluate('document.querySelector("#runtime-configuration select").value'), 'laya');
+    await checkSettingsLayout(1440);
+    await checkSettingsLayout(360);
+    assert.ok(await evaluate('document.querySelector("#disclosure-options input[value=metadata]").checked'));
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Configuration overflow');
+    await resize(1440);
+    for (const [page, control, label] of [
+      ['sources','add-registered-source','소스 추가'], ['criteria','add-criteria','프로필 추가'],
+      ['actions','add-action','액션 추가'], ['ssh-keys','open-add-ssh-key','키 추가'],
+    ]) {
+      await click('#nav-' + page);
+      await check(`document.getElementById("${control}").offsetWidth && document.getElementById("${control}").textContent === "${label}"`);
+    }
+    await click('#nav-main');
+  }
   await check('document.querySelector(".monitor-task-control")?.offsetWidth && document.querySelector(".selected-model")');
   await evaluate('document.querySelector(".monitor-task-control").focus()');
   const start = polls;
@@ -178,34 +251,41 @@ async function exercise(command, origin) {
       'Task controls overflow at ' + width);
   }
 
+  await check(`document.querySelector("#task-list a")?.textContent === "${korean?'보기':'View'}"`);
   await click('#add-task');
   await click('#task-name');
   await command('Input.insertText', { text: 'Keep this draft' });
   await check('document.querySelector("#task-name").value === "Keep this draft"');
   await click('#nav-main');
+  await evaluate("void (globalThis.closedDialog = new Promise(resolve => document.querySelector('#maintenance-dialog').addEventListener('close', () => resolve(true), {once:true})))");
   await click('#maintenance-dialog footer [value=cancel]');
+  await command('Runtime.evaluate', {expression: 'closedDialog', awaitPromise:true});
   await check('!document.querySelector("#maintenance-dialog").open && document.querySelector("#task-name").value === "Keep this draft"');
   await click('#nav-main');
   await click('#maintenance-approve');
   await check('document.querySelector(".monitor-task-control")?.offsetWidth');
   await click('#nav-tasks');
-  await click('#task-list a', 'History');
-  await click('.history-search button', 'Next');
+  await click('#task-list a', korean?'실행 이력':'History');
+  await click('.history-search button', korean?'다음':'Next');
   await check('document.querySelector(".run-history .failed")');
-  await click('.history-search button', 'Previous');
+  await click('.history-search button', korean?'이전':'Previous');
   await check('document.querySelector(".run-history .completed")');
   await evaluate('document.querySelector(".history-search input").focus()');
   await command('Input.insertText', { text: 'older' });
-  await click('.history-search button', 'Search');
+  await click('.history-search button', korean?'검색':'Search');
   await check('document.querySelector(".run-history .failed")');
   await evaluate('document.querySelector(".history-search input").value=""');
-  await click('.history-search button', 'Search');
+  await click('.history-search button', korean?'검색':'Search');
   await check('document.querySelector(".run-history .completed")');
-  await click('.run-history a', 'View Results');
+  await click('.run-history a', korean?'결과 보기':'View Results');
   await check('document.querySelectorAll("article.result").length === 2');
   await click('.metric button.count-failed');
   await check('document.querySelectorAll("article.result").length === 1 && document.querySelector(".action-error-details")');
+  assert.equal(await evaluate('document.querySelector(".result-details").open'),korean);
+  assert.equal(await evaluate('document.querySelector(".original-input").open'),false);
+  assert.equal(await evaluate('document.querySelector(".original-input summary").textContent'),korean?'입력 (2건)':'Input (2)');
   await click('.original-input summary');
+  assert.equal(await evaluate('document.querySelectorAll(".original-input .log").length'),2);
   await click('.review-decisions summary');
   for (const width of [1440, 390, 320]) {
     await resize(width);
@@ -221,7 +301,56 @@ async function exercise(command, origin) {
     })()`), 'Review control alignment at ' + width);
   }
   await click('.review-agree');
-  await check('document.querySelector(".review-actions .caption")?.textContent.includes("Agreed") && document.querySelector(".review-agree").disabled');
+  await check(`document.querySelector(".review-actions .caption")?.textContent.includes("${korean?'동의':'Agreed'}") && document.querySelector(".review-agree").disabled`);
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".original-input .log")].map(el=>el.textContent)'), [result.input+'\nframe','next']);
+  await command('Page.navigate', {url: origin + '/analysis.html?run=' + run.jobId + '&result=2'});
+  await check('document.querySelector("#analysis-content")?.textContent === "Test analysis"');
+  assert.equal(await evaluate('document.querySelector("h2").textContent'), korean?'AI 분석':'AI Analysis');
+  assert.deepEqual(analysisRequests.splice(0).map(({generate,language})=>[generate,language]), [[false,language],[true,language]]);
+  if (korean) {
+    await resize(1440);
+    await command('Page.navigate', {url:origin + '/settings/configuration'});
+    await check('document.querySelector("#runtime-configuration legend")?.textContent === "엔진"');
+    await evaluate(`(() => {
+      const select = document.querySelector('#results-per-page');
+      select.value = '50';
+      select.dispatchEvent(new Event('input', {bubbles:true}));
+    })()`);
+    await chooseLanguage('en');
+    await check('document.querySelector("#language-message")?.textContent.includes("저장")');
+    assert.equal(await evaluate('document.querySelector("#ui-language").value'), 'ko');
+    assert.equal(await evaluate('document.querySelector("#results-per-page").value'), '50');
+    await click('#nav-main');
+    await click('#maintenance-approve');
+    await check('document.querySelector(".monitor-task-control")?.offsetWidth');
+    await click('#nav-configuration');
+    await check('document.querySelector("#runtime-configuration legend")');
+    await chooseLanguage('en');
+    await check('document.documentElement.lang === "en" && document.querySelector("#ui-language")?.value === "en"');
+    assert.equal(settingsWrites, 0);
+    assert.equal(analysisRequests.length, 0);
+    await check('document.querySelector("#runtime-configuration select")?.value === "laya"');
+    const number = '#runtime-configuration input[type=text]';
+    const toggle = '#runtime-configuration input[type=checkbox]';
+    await evaluate('document.querySelector("#runtime-configuration select").focus()');
+    for (const type of ['keyDown', 'keyUp']) {
+      await command('Input.dispatchKeyEvent', {type, key:'End', windowsVirtualKeyCode:35});
+    }
+    await check('document.querySelector("#runtime-configuration select").value === "jev"');
+    await click('#save-results-settings');
+    await click('#maintenance-dialog footer [value=cancel]');
+    assert.equal(settingsWrites, 0);
+    await click(toggle);
+    assert.equal(await evaluate('document.querySelector("#runtime-configuration select").value'), 'laya');
+    await evaluate('window.beforeSettingsSave = true');
+    await click(number);
+    await evaluate('document.querySelector("#runtime-configuration input[type=text]").select()');
+    await command('Input.insertText', {text:'8'});
+    await click('#save-results-settings');
+    await until(() => settingsWrites === 1, 'configuration write');
+    assert.deepEqual(api.configuration.overrides, {LAYA_CONCURRENCY:'8'});
+    await check('!window.beforeSettingsSave && document.querySelector("#runtime-configuration input[type=text]")?.value === "8"');
+  }
 }
 
 test('Chrome navigation, refresh, drafts, history, action filters and review', { timeout: 150000 }, async t => {
@@ -246,7 +375,11 @@ test('Chrome navigation, refresh, drafts, history, action filters and review', {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const command = (method, params) => send(method, params, sessionId);
   try {
-    await exercise(command, 'http://127.0.0.1:' + server.address().port);
+    for (const language of ['en', 'ko']) {
+      delete failed.reviewerDecisions;
+      delete failed.reviewedAt;
+      await exercise(command, 'http://127.0.0.1:' + server.address().port, language);
+    }
     assert.deepEqual(errors, []);
   } catch (error) {
     t.diagnostic(errors.join('\n'));

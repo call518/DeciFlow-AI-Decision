@@ -8,10 +8,18 @@ from deciflow.classifier import Result
 from deciflow.result_payload import compact_result
 
 
+def chunk_input(events: list[str]) -> Result:
+    """Keep event boundaries without duplicating the original text."""
+    data: Result = {"input": "\n".join(events), "eventCount": len(events)}
+    if len(events) > 1:
+        data["eventLineCounts"] = [event.count("\n") + 1 for event in events]
+    return data
+
+
 def _combine(rows: list[Result], profile: str, size: int) -> Result:
     return {
         **rows[0],
-        "input": "\n".join(row["input"] for row in rows),
+        **chunk_input([row["input"] for row in rows]),
         **(
             {"_checkpoint": rows[-1]["_checkpoint"]}
             if "_checkpoint" in rows[-1]
@@ -21,7 +29,6 @@ def _combine(rows: list[Result], profile: str, size: int) -> Result:
         "lineCount": sum(
             row.get("lineCount", len(row["input"].splitlines())) for row in rows
         ),
-        "eventCount": len(rows),
         "profile": profile,
         "chunkEvents": size,
         "incomplete": any(row.get("incomplete", False) for row in rows),

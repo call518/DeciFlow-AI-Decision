@@ -1601,7 +1601,6 @@ button.task-toggle:focus-visible { outline: 2px solid #24634a; outline-offset: 3
 
 .configuration-row { display: grid; grid-template-columns: 140px auto minmax(0, 1fr); align-items: center; gap: 12px 20px; padding: 12px 0; border-bottom: 1px solid #dce6df; }
 .configuration-row button, .configuration-row p { margin: 0; }
-.configuration-row select { padding: 6px 10px; border: 1px solid #dce6df; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
 .configuration-row p { overflow-wrap: anywhere; }
 #results-settings-message:empty { display: none; }
 @media(max-width:700px) { .configuration-row { grid-template-columns: minmax(0, 1fr) auto; } .configuration-row p { grid-column: 1 / -1; } }
@@ -1642,7 +1641,8 @@ button.danger:hover:not(:disabled) { background: #9c3028; border-color: #9c3028;
 .decision-option > button { justify-self: end; width: auto; }
 .decision-editor-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .result-disclosure { margin: 8px 0; }
-.result-source { margin: 8px 0; padding: 8px 10px; border: 1px solid #dce6df; border-radius: 6px; background: #f6f9f7; color: #38584a; font-weight: 700; overflow-wrap: anywhere; }
+.result-source, .original-input .log { margin: 6px 0; padding: 8px 10px; border: 1px solid #dce6df; border-radius: 6px; background: #f6f9f7; }
+.result-source { margin: 8px 0; color: #38584a; font-weight: 700; overflow-wrap: anywhere; }
 .result-source-path { color: #246b8e; }
 .result-disclosure > summary, .original-input > summary { cursor: pointer; font-size: 14px; }
 .result-disclosure > .json-panel { margin-top: 10px; }
@@ -1744,8 +1744,15 @@ a.quiet[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: no
 .runtime-section { margin: 18px 0; }
 .runtime-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px; }
 .runtime-field { min-width: 0; }
+.runtime-field select { width: 12rem; }
+.runtime-field #results-per-page, .runtime-field input[inputmode="numeric"] { width: 7rem; }
+.runtime-field input[type="text"]:not([inputmode]) { max-width: min(100%, 34rem); }
 .runtime-field > label { display: grid; gap: 5px; }
 .runtime-field .runtime-override { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-weight: 400; }
+.disclosure-defaults { grid-column: 1 / -1; }
+#disclosure-label { font-size: 13px; font-weight: 600; }
+#disclosure-options { display: flex; flex-wrap: wrap; column-gap: 18px; }
+#disclosure-options label { cursor: pointer; }
 .runtime-field p { margin: 7px 0; overflow-wrap: anywhere; }
 .runtime-reference { margin: 8px 0; font-size: 12px; }
 .runtime-reference p { white-space: pre-line; overflow-wrap: anywhere; }

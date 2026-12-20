@@ -3,36 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AI Analysis · DeciFlow</title>
+  <title data-i18n="analysis.aiAnalysisDeciFlow">AI Analysis · DeciFlow</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="analysis-page">
   <main class="ssh-trust-dialog analysis-window">
     <header class="ssh-trust-header">
-      <h2>AI Analysis</h2>
+      <h2 data-i18n="common.aiAnalysis">AI Analysis</h2>
       <div class="analysis-window-actions">
-        <button id="analyze" class="quiet" disabled>Analyze Again</button>
-        <button id="close-analysis" type="button" class="quiet ssh-trust-close" aria-label="Close AI Analysis">×</button>
+        <button id="analyze" class="quiet" disabled data-i18n="analysis.analyzeAgain">Analyze Again</button>
+        <button id="close-analysis" type="button" class="quiet ssh-trust-close" aria-label="Close AI Analysis" data-i18n-aria-label="analysis.closeAIAnalysis">×</button>
       </div>
     </header>
     <section class="ssh-trust-body">
       <p id="identity" class="caption"></p>
-      <details id="analysis-input-section" hidden><summary>Input</summary><pre id="analysis-input"></pre></details>
-      <p class="caption">Decision Result reports the saved engine output. AI Review Opinion provides an independent assessment, not the engine's internal reasoning. Saved decisions and Actions remain unchanged.</p>
-      <p class="caption">Analysis sends the selected input, Criteria, and decision to OpenAI and incurs API charges. Reloading or choosing Analyze Again starts another request.</p>
-      <p id="analysis-status" role="status">Loading saved result…</p>
+      <details id="analysis-input-section" hidden><summary data-i18n="common.input">Input</summary><pre id="analysis-input"></pre></details>
+      <p class="caption" data-i18n="analysis.decisionResultReportsTheSavedEngineOutput">Decision Result reports the saved engine output. AI Review Opinion provides an independent assessment, not the engine's internal reasoning. Saved decisions and Actions remain unchanged.</p>
+      <p class="caption" data-i18n="analysis.analysisSendsTheSelectedInputCriteriaAnd">Analysis sends the selected input, Criteria, and decision to OpenAI and incurs API charges. Reloading or choosing Analyze Again starts another request.</p>
+      <p id="analysis-status" role="status" data-i18n="analysis.loadingSavedResult">Loading saved result…</p>
       <div id="analysis-content" class="analysis-content"></div>
     </section>
     <section id="analysis-evidence" class="ssh-trust-body analysis-window-evidence" hidden>
-      <details><summary>Saved Criteria and Decision</summary><pre id="analysis-context"></pre></details>
+      <details><summary data-i18n="analysis.savedCriteriaAndDecision">Saved Criteria and Decision</summary><pre id="analysis-context"></pre></details>
       <details id="analysis-metadata" hidden>
-        <summary>Analysis Metadata</summary>
+        <summary data-i18n="analysis.analysisMetadata">Analysis Metadata</summary>
         <dl id="analysis-metadata-values" class="view-details"></dl>
-        <p class="caption">Request duration includes network time. Cached input and reasoning tokens are included in input and output totals, respectively. Unreported values are not assumed to be zero.</p>
+        <p class="caption" data-i18n="analysis.requestDurationIncludesNetworkTimeCachedInput">Request duration includes network time. Cached input and reasoning tokens are included in input and output totals, respectively. Unreported values are not assumed to be zero.</p>
       </details>
     </section>
   </main>
+  <script src="/vendor/i18next/i18next-25.6.3.min.js"></script>
   <script type="module" src="/analysis.js"></script>
 </body>
 </html>

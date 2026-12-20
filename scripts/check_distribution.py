@@ -40,6 +40,11 @@ def main() -> None:
             "deciflow/cli_config.py",
             "deciflow/public/index.html",
             "deciflow/public/app.js",
+            "deciflow/public/i18n.js",
+            "deciflow/public/locales/en.json",
+            "deciflow/public/locales/ko.json",
+            "deciflow/public/vendor/i18next/i18next-25.6.3.min.js",
+            "deciflow/public/vendor/i18next/LICENSE",
             "deciflow/public/analysis.html",
             "deciflow/public/analysis.js",
             "deciflow/result_analysis.py",
@@ -195,7 +200,17 @@ def main() -> None:
                             f"Installed server startup timed out:\n{log.read_text()}"
                         )
                     time.sleep(0.1)
-            for path in ("/", "/app.js", "/style.css", "/logo.png", "/favicon.ico"):
+            for path in (
+                "/",
+                "/app.js",
+                "/i18n.js",
+                "/locales/en.json",
+                "/locales/ko.json",
+                "/vendor/i18next/i18next-25.6.3.min.js",
+                "/style.css",
+                "/logo.png",
+                "/favicon.ico",
+            ):
                 with urllib.request.urlopen(base + path, timeout=5) as response:
                     assert response.status == 200 and response.read(), path
             request = urllib.request.Request(

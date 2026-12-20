@@ -23,7 +23,8 @@
   sensitive internal information, or personal data. Use placeholders when
   examples are needed.
 
-- Keep project UI and code messages in English by default.
+- Keep English as the default. Use stable UI translation keys and update all
+  `public/locales/*.json` catalogs together. Preserve user data and API identifiers.
 
 - Use Title Case for static UI headings, labels, and buttons; sentence case for
   descriptions and help text. Preserve technical identifiers and user data.

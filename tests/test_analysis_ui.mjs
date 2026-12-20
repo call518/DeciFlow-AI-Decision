@@ -1,13 +1,14 @@
+import { t } from './ui_locale.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {test} from 'node:test';
 
-const source=readFileSync(new URL('../public/analysis.js',import.meta.url),'utf8').replace(/\nhandleLoadAnalysis\(\);\s*$/,'');
+const source=readFileSync(new URL('../public/analysis.js',import.meta.url),'utf8').replace(/^import .*;\n/,'').replace(/\nhandleLoadAnalysis\(\);\s*$/,'');
 function page(fetch,search='?run=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&result=12'){
   const nodes=new Map();
   const node=()=>({textContent:"",className:"",disabled:true,hidden:true,children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;}});
-  const context=vm.createContext({URLSearchParams,location:{search},navigator:{language:'ko-KR'},fetch,
+  const context=vm.createContext({t,apiError:message=>message,language:"en",URLSearchParams,location:{search},navigator:{language:'ko-KR'},fetch,
     document:{createElement:()=>node(),getElementById:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);}}});
   vm.runInContext(source,context);return {nodes,context};
 }
@@ -30,7 +31,7 @@ test('Analysis tab requests once, renders plain text and allows explicit retry',
   });
   await vm.runInContext('handleLoadAnalysis()',context);
   assert.deepEqual(calls.map(x=>x.generate),[false,true]);
-  assert.equal(calls[1].language,'ko');
+  assert.equal(calls[1].language,'en');
   assert.equal(nodes.get('analysis-content').textContent,'<img onerror=alert(1)> Evidence review.');
   const metadata=Object.fromEntries(nodes.get('analysis-metadata-values').children.map(item=>item.children.map(part=>part.textContent)));
   assert.equal(metadata['Response Model'],'actual-model');

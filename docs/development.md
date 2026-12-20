@@ -38,8 +38,14 @@ or personal `.env` is required.
 UI regression test (requires Node.js only for testing):
 
 ```bash
-node --test tests/test_ui.mjs
+node --test tests/test_ui.mjs tests/test_analysis_ui.mjs tests/test_i18n.mjs
 ```
+
+## UI Translations
+
+- The bundled i18next catalogs in `public/locales/en.json` and `ko.json` group messages by feature. Use the same stable keys in HTML `data-i18n` attributes and JavaScript calls such as `t('common.saveChanges')`.
+- For a new language, translate a copy of the English catalog. Register it in `public/i18n.js` and the asset list in `deciflow/server.py`. Update the allowed AI Analysis languages and prompt as well.
+- CI checks translation keys, blank values, placeholders and English and Korean Chrome interactions. Translate only known server errors. Preserve original data and identifiers.
 
 ## Lockfile and Chrome Checks
 

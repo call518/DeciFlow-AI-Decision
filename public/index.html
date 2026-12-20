@@ -5,194 +5,215 @@
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=deciflow-1">
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/deciflow-icon-16.png?v=deciflow-1">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/deciflow-icon-32.png?v=deciflow-1">
-  <title>DeciFlow · Data Decisions</title><link rel="stylesheet" href="/style.css">
+  <title data-i18n="common.deciflowDataDecisions">DeciFlow · Data Decisions</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <aside><a class="brand" href="/"><img src="/logo.png" alt="DeciFlow" width="2172" height="724"></a><button type="button" id="workspace-menu" aria-expanded="false" aria-controls="workspace-nav">Menu</button><p class="caption">DECISION WORKSPACE</p><section class="host-info" aria-label="DeciFlow host"><div class="host-label">DECIFLOW HOST</div><strong id="host-name">Loading…</strong><div id="host-addresses">—</div><div id="host-os">—</div></section><nav id="workspace-nav" class="sidebar-nav" aria-label="Workspace">
-    <a id="nav-main" href="/" class="nav" aria-current="page">Main</a>
-    <div class="nav-children" role="group" aria-label="Main tools">
-      <a id="nav-sources" href="/sources" class="nav">Source</a>
-      <a id="nav-criteria" href="/criteria" class="nav">Criteria</a>
-      <a id="nav-actions" href="/actions" class="nav">Actions</a>
-      <a id="nav-tasks" href="/tasks" class="nav">Tasks</a>
+  <aside><a class="brand" href="/"><img src="/logo.png" alt="DeciFlow" width="2172" height="724"></a><button type="button" id="workspace-menu" aria-expanded="false" aria-controls="workspace-nav" data-i18n="common.menu">Menu</button><p class="caption" data-i18n="common.decisionWORKSPACE">DECISION WORKSPACE</p><section class="host-info" aria-label="DeciFlow host" data-i18n-aria-label="common.deciflowHost"><div class="host-label" data-i18n="common.deciflowHOST">DECIFLOW HOST</div><strong id="host-name" data-i18n="common.loading">Loading…</strong><div id="host-addresses">—</div><div id="host-os">—</div></section><nav id="workspace-nav" class="sidebar-nav" aria-label="Workspace" data-i18n-aria-label="common.workspace">
+    <a id="nav-main" href="/" class="nav" aria-current="page" data-i18n="common.main">Main</a>
+    <div class="nav-children" role="group" aria-label="Main tools" data-i18n-aria-label="common.mainTools">
+      <a id="nav-sources" href="/sources" class="nav" data-i18n="common.source">Source</a>
+      <a id="nav-criteria" href="/criteria" class="nav" data-i18n="common.criteria">Criteria</a>
+      <a id="nav-actions" href="/actions" class="nav" data-i18n="common.actions">Actions</a>
+      <a id="nav-tasks" href="/tasks" class="nav" data-i18n="common.tasks">Tasks</a>
     </div>
-    <a id="nav-settings" href="/settings" class="nav">Settings</a>
-    <div class="nav-children" role="group" aria-label="Settings sections">
-      <a id="nav-ssh-keys" href="/settings/ssh-keys" class="nav">SSH Keys</a>
-      <a id="nav-ssh-hosts" href="/settings/ssh-hosts" class="nav">SSH Hosts</a>
-      <a id="nav-configuration" href="/settings/configuration" class="nav">Configurations</a>
+    <a id="nav-settings" href="/settings" class="nav" data-i18n="common.settings">Settings</a>
+    <div class="nav-children" role="group" aria-label="Settings sections" data-i18n-aria-label="common.settingsSections">
+      <a id="nav-ssh-keys" href="/settings/ssh-keys" class="nav" data-i18n="settings.sshKeys">SSH Keys</a>
+      <a id="nav-ssh-hosts" href="/settings/ssh-hosts" class="nav" data-i18n="settings.sshHosts">SSH Hosts</a>
+      <a id="nav-configuration" href="/settings/configuration" class="nav" data-i18n="settings.configurations">Configurations</a>
     </div>
-  </nav><div class="aside-bottom"><hr class="sidebar-divider"><span>AI-Assisted Decisions</span><br><span>Fast decisions. Faster flow.</span><hr class="sidebar-divider"><a class="github-link" href="https://github.com/call518/DeciFlow" target="_blank" rel="noopener noreferrer" aria-label="DeciFlow On GitHub"><img src="/images/GitHub-Logo.png" alt="GitHub" width="1128" height="448"></a></div></aside>
+  </nav><div class="aside-bottom"><hr class="sidebar-divider"><span data-i18n="common.aiAssistedDecisions">AI-Assisted Decisions</span><br><span data-i18n="common.fastDecisionsFasterFlow">Fast decisions. Faster flow.</span><hr class="sidebar-divider"><a class="github-link" href="https://github.com/call518/DeciFlow" target="_blank" rel="noopener noreferrer" aria-label="DeciFlow On GitHub" data-i18n-aria-label="common.deciflowOnGitHub"><img src="/images/GitHub-Logo.png" alt="GitHub" width="1128" height="448"></a></div></aside>
   <main>
     <div id="main-page">
-    <section class="intro"><div class="intro-title"><h1>Main</h1><div class="intro-status"><span id="status" class="pill" role="status">Checking…</span><div id="signed-in" class="signed-in" hidden></div></div></div><p class="caption">Monitor running tasks and review their results.</p></section>
+    <section class="intro"><div class="intro-title"><h1 data-i18n="common.main">Main</h1><div class="intro-status"><span id="status" class="pill" role="status" data-i18n="results.checking">Checking…</span><div id="signed-in" class="signed-in" hidden></div></div></div><p class="caption" data-i18n="common.monitorRunningTasksAndReviewTheirResults">Monitor running tasks and review their results.</p></section>
     <div class="workspace">
       <div class="input-column">
-      <section class="card category-overview" aria-labelledby="chart-title"><div class="card-title"><h2 id="chart-title">Classification Overview</h2><span id="chart-totals" class="caption">0 classified chunks · 0 failed requests</span></div><div class="filter chart-filter"><span>Show Chart:</span><div class="chart-groups" role="group" aria-label="Chart certainty"><button id="chart-all" type="button" aria-pressed="true">All · 0</button><button id="chart-certain" type="button" aria-pressed="false" title="Certain means no Uncertain flag; it does not guarantee accuracy">Certain · 0 (0.0%)</button><button id="chart-uncertain" type="button" aria-pressed="false">Uncertain · 0 (0.0%)</button><button id="chart-unassessed" type="button" aria-pressed="false" hidden>Not Assessed · 0</button></div></div><span id="chart-truncated" class="caption" title="All responses reporting usage.truncated=true; included in failed requests">Truncated: 0</span><p class="chart-note">Selected decision · AI counts per chunk · Percentages within selected group · Failed requests and reviewer edits excluded. Choice certainty applies to the selected decision, not verified accuracy. Score and Noul have no certainty groups.</p><dl class="view-details chart-fields"><div><dt><label for="chart-criteria">Criteria</label></dt><dd><strong id="chart-criteria-name"></strong><select id="chart-criteria" aria-label="Chart Criteria"></select></dd></div><div><dt><label for="classification-group">Decision</label></dt><dd class="chart-decision-control"><select id="classification-group" aria-label="Chart Decision"></select><button id="set-chart-default" class="quiet" type="button" hidden title="Save the initial Overview chart decision for this Criteria">Set as Default</button></dd></div></dl><p id="chart-default-message" class="caption" role="status" hidden></p><p id="chart-decision-note" class="caption"></p><div id="category-chart" class="category-chart" role="list" aria-label="Classified chunks by category"></div></section>
+      <section class="card category-overview" aria-labelledby="chart-title"><div class="card-title"><h2 id="chart-title" data-i18n="results.classificationOverview">Classification Overview</h2><span id="chart-totals" class="caption" data-i18n="results.0ClassifiedChunks0FailedRequests">0 classified chunks · 0 failed requests</span></div><div class="filter chart-filter"><span data-i18n="results.showChart">Show Chart:</span><div class="chart-groups" role="group" aria-label="Chart certainty" data-i18n-aria-label="results.chartCertainty"><button id="chart-all" type="button" aria-pressed="true" data-i18n="results.all0">All · 0</button><button id="chart-certain" type="button" aria-pressed="false" title="Certain means no Uncertain flag; it does not guarantee accuracy" data-i18n-title="results.certainMeansNoUncertainFlagItDoes" data-i18n="results.certain000">Certain · 0 (0.0%)</button><button id="chart-uncertain" type="button" aria-pressed="false" data-i18n="results.uncertain000">Uncertain · 0 (0.0%)</button><button id="chart-unassessed" type="button" aria-pressed="false" hidden data-i18n="results.notAssessed0">Not Assessed · 0</button></div></div><span id="chart-truncated" class="caption" title="All responses reporting usage.truncated=true; included in failed requests" data-i18n-title="results.allResponsesReportingUsageTruncatedTrueIncluded" data-i18n="results.truncated0">Truncated: 0</span><p class="chart-note" data-i18n="results.selectedDecisionAICountsPerChunkPercentages">Selected decision · AI counts per chunk · Percentages within selected group · Failed requests and reviewer edits excluded. Choice certainty applies to the selected decision, not verified accuracy. Score and Noul have no certainty groups.</p><dl class="view-details chart-fields"><div><dt><label for="chart-criteria" data-i18n="common.criteria">Criteria</label></dt><dd><strong id="chart-criteria-name"></strong><select id="chart-criteria" aria-label="Chart Criteria" data-i18n-aria-label="results.chartCriteria"></select></dd></div><div><dt><label for="classification-group" data-i18n="common.decision">Decision</label></dt><dd class="chart-decision-control"><select id="classification-group" aria-label="Chart Decision" data-i18n-aria-label="results.chartDecision"></select><button id="set-chart-default" class="quiet" type="button" hidden title="Save the initial Overview chart decision for this Criteria" data-i18n-title="results.saveTheInitialOverviewChartDecisionFor" data-i18n="results.setAsDefault">Set as Default</button></dd></div></dl><p id="chart-default-message" class="caption" role="status" hidden></p><p id="chart-decision-note" class="caption"></p><div id="category-chart" class="category-chart" role="list" aria-label="Classified chunks by category" data-i18n-aria-label="results.classifiedChunksByCategory"></div></section>
       <section class="card task-monitor">
-        <div class="card-title"><h2>Task Monitor</h2></div>
+        <div class="card-title"><h2 data-i18n="results.taskMonitor">Task Monitor</h2></div>
         <p id="task-monitor-message" class="caption" role="status" hidden></p>
-        <div id="running-tasks" class="running-tasks" role="group" aria-label="Tasks"></div>
+        <div id="running-tasks" class="running-tasks" role="group" aria-label="Tasks" data-i18n-aria-label="common.tasks"></div>
       </section>
       </div>
-      <section id="classification-results" class="card output"><div class="card-title"><h2>Classification Results</h2><div class="result-actions"><button id="pause-updates" class="quiet" aria-pressed="false" title="Pause list updates while analysis continues" disabled>Pause Display Updates</button><button id="export" class="quiet" title="Export all results in this run, including results hidden by filters" disabled>Export All JSON ↓</button><button id="export-reviewed" class="quiet" title="Export only results with a human correction to an AI decision in this run" disabled>Export Reviewed JSON ↓</button></div></div><p id="result-context" class="caption" aria-live="polite">Select a Task to view its results.<span id="run-state" role="status" hidden></span></p><div id="message" role="status" aria-live="polite"></div><div id="summary" class="summary"></div>
+      <section id="classification-results" class="card output"><div class="card-title"><h2 data-i18n="results.classificationResults">Classification Results</h2><div class="result-actions"><button id="pause-updates" class="quiet" aria-pressed="false" title="Pause list updates while analysis continues" disabled data-i18n-title="results.pauseListUpdatesWhileAnalysisContinues" data-i18n="results.pauseDisplayUpdates">Pause Display Updates</button><button id="export" class="quiet" title="Export all results in this run, including results hidden by filters" disabled data-i18n-title="results.exportAllResultsInThisRunIncluding" data-i18n="results.exportAllJSON">Export All JSON ↓</button><button id="export-reviewed" class="quiet" title="Export only results with a human correction to an AI decision in this run" disabled data-i18n-title="results.exportOnlyResultsWithAHumanCorrection" data-i18n="results.exportReviewedJSON">Export Reviewed JSON ↓</button></div></div><p id="result-context" class="caption" aria-live="polite" data-i18n="tasks.selectATaskToViewItsResults">Select a Task to view its results.<span id="run-state" role="status" hidden></span></p><div id="message" role="status" aria-live="polite"></div><div id="summary" class="summary"></div>
       <div class="result-display-settings">
-      <div class="result-filters" role="group" aria-label="Result Filters">
-        <select id="result-filter-type" hidden aria-label="Filter Type">
-          <option value="log-search">Search Text</option>
-          <option value="decision-filter">Decision</option>
-          <option value="processing-filter">Processing Status</option>
-          <option value="action-filter">Action Status</option>
-          <option value="source-filter">Source</option>
-          <option value="host-filter">Host</option>
-          <option value="review-filter">Review Status</option>
-          <option value="human-filter">Human Review</option>
+      <div class="result-filters" role="group" aria-label="Result Filters" data-i18n-aria-label="results.resultFilters">
+        <select id="result-filter-type" hidden aria-label="Filter Type" data-i18n-aria-label="results.filterType">
+          <option value="log-search" data-i18n="results.searchText">Search Text</option>
+          <option value="decision-filter" data-i18n="common.decision">Decision</option>
+          <option value="processing-filter" data-i18n="results.processingStatus">Processing Status</option>
+          <option value="action-filter" data-i18n="results.actionStatus">Action Status</option>
+          <option value="source-filter" data-i18n="common.source">Source</option>
+          <option value="host-filter" data-i18n="common.host">Host</option>
+          <option value="review-filter" data-i18n="results.reviewStatus">Review Status</option>
+          <option value="human-filter" data-i18n="results.humanReview">Human Review</option>
         </select>
         <details id="result-filter-menu" class="result-filter-menu">
-          <summary id="result-filter-summary">Search Text</summary>
+          <summary id="result-filter-summary" data-i18n="results.searchText">Search Text</summary>
           <div class="result-filter-popover">
-            <div id="result-filter-categories" role="group" aria-label="Filter Types"></div>
-            <div id="result-filter-options" role="group" aria-label="Filter Values"></div>
+            <div id="result-filter-categories" role="group" aria-label="Filter Types" data-i18n-aria-label="results.filterTypes"></div>
+            <div id="result-filter-options" role="group" aria-label="Filter Values" data-i18n-aria-label="results.filterValues"></div>
           </div>
         </details>
         <div id="result-filter-state" class="result-filter-value" hidden>
-          <select id="action-filter" aria-label="Action Status" hidden><option value="all">All Actions</option><option value="success">Successful</option><option value="failed">Failed (Including Interrupted)</option><option value="interrupted">Interrupted</option><option value="none">No Action Recorded</option></select>
-          <select id="processing-filter" aria-label="Processing Status" hidden><option value="all">All Statuses</option><option value="successful">Successful</option><option value="failed">Failed</option></select>
-          <select id="human-filter" aria-label="Human Review" hidden><option value="all">All Results</option><option value="pending">Pending</option><option value="agreed">Agreed</option><option value="corrected">Corrected</option></select>
-          <select id="review-filter" aria-label="Review Status" hidden><option value="all">All Results (0)</option><option value="needs-review">Needs Review (0)</option><option value="no-review">No Review Needed (0)</option></select>
-          <input id="log-search" type="search" aria-label="Search Text" placeholder="Contains text…" title="Case-insensitive literal search in original input text">
-          <select id="decision-filter" aria-label="Decision Filter" hidden><option value="all">All Decision Values</option></select>
-          <select id="host-filter" aria-label="Host" hidden><option value="all">All Hosts</option></select>
-          <select id="source-filter" aria-label="Source" hidden><option value="all">All Sources</option></select>
+          <select id="action-filter" aria-label="Action Status" hidden data-i18n-aria-label="results.actionStatus"><option value="all" data-i18n="results.allActions">All Actions</option><option value="success" data-i18n="results.successful">Successful</option><option value="failed" data-i18n="results.failedIncludingInterrupted">Failed (Including Interrupted)</option><option value="interrupted" data-i18n="results.interrupted">Interrupted</option><option value="none" data-i18n="results.noActionRecorded">No Action Recorded</option></select>
+          <select id="processing-filter" aria-label="Processing Status" hidden data-i18n-aria-label="results.processingStatus"><option value="all" data-i18n="results.allStatuses">All Statuses</option><option value="successful" data-i18n="results.successful">Successful</option><option value="failed" data-i18n="common.failed">Failed</option></select>
+          <select id="human-filter" aria-label="Human Review" hidden data-i18n-aria-label="results.humanReview"><option value="all" data-i18n="results.allResults">All Results</option><option value="pending" data-i18n="results.pending">Pending</option><option value="agreed" data-i18n="results.agreed">Agreed</option><option value="corrected" data-i18n="results.corrected">Corrected</option></select>
+          <select id="review-filter" aria-label="Review Status" hidden data-i18n-aria-label="results.reviewStatus"><option value="all" data-i18n="results.allResults0">All Results (0)</option><option value="needs-review" data-i18n="results.needsReview0">Needs Review (0)</option><option value="no-review" data-i18n="results.noReviewNeeded0">No Review Needed (0)</option></select>
+          <input id="log-search" type="search" aria-label="Search Text" placeholder="Contains text…" title="Case-insensitive literal search in original input text" data-i18n-aria-label="results.searchText" data-i18n-placeholder="results.containsText" data-i18n-title="results.caseInsensitiveLiteralSearchInOriginalInput">
+          <select id="decision-filter" aria-label="Decision Filter" hidden data-i18n-aria-label="results.decisionFilter"><option value="all" data-i18n="results.allDecisionValues">All Decision Values</option></select>
+          <select id="host-filter" aria-label="Host" hidden data-i18n-aria-label="common.host"><option value="all" data-i18n="results.allHosts">All Hosts</option></select>
+          <select id="source-filter" aria-label="Source" hidden data-i18n-aria-label="common.source"><option value="all" data-i18n="results.allSourcesLabel">All Sources</option></select>
         </div>
       </div>
-        <details id="decision-display-menu" class="decision-display-menu"><summary id="decision-display-summary">Show Decisions · All</summary><div class="decision-display-panel"><button id="show-all-decisions" type="button" class="quiet">Show All</button><div id="decision-display-options"></div></div></details><div id="host-status" class="host-status"><span id="needs-review-count" class="quiet needs-review-count" title="Successful classifications needing review; failed requests are excluded.">Needs Review: 0</span><button id="source-hosts-detail" type="button" class="quiet" aria-haspopup="dialog" disabled>Source Hosts Detail</button></div>
+        <details id="decision-display-menu" class="decision-display-menu"><summary id="decision-display-summary" data-i18n="results.showDecisionsAll">Show Decisions · All</summary><div class="decision-display-panel"><button id="show-all-decisions" type="button" class="quiet" data-i18n="results.showAll">Show All</button><div id="decision-display-options"></div></div></details><div id="host-status" class="host-status"><span id="needs-review-count" class="quiet needs-review-count" title="Successful classifications needing review; failed requests are excluded." data-i18n-title="results.successfulClassificationsNeedingReviewFailedRequestsAre" data-i18n="results.needsReview0Label">Needs Review: 0</span><button id="source-hosts-detail" type="button" class="quiet" aria-haspopup="dialog" disabled data-i18n="results.sourceHostsDetail">Source Hosts Detail</button></div>
       </div>
-      <div id="active-result-filters" class="active-result-filters" role="group" aria-label="Applied Filters" hidden></div>
-      <div id="results"><div class="empty"><h3>Ready for Your Next Decision</h3><p>Select a Task to view its latest execution.</p></div></div><div class="card-title"><button id="previous" class="quiet" disabled>← Previous</button><span id="page-info" class="caption">30 results per page</span><button id="next" class="quiet" disabled>Next →</button></div>
+      <div id="active-result-filters" class="active-result-filters" role="group" aria-label="Applied Filters" hidden data-i18n-aria-label="results.appliedFilters"></div>
+      <div id="results"><div class="empty"><h3 data-i18n="results.readyForYourNextDecision">Ready for Your Next Decision</h3><p data-i18n="results.selectATaskToViewItsLatest">Select a Task to view its latest execution.</p></div></div><div class="card-title"><button id="previous" class="quiet" disabled data-i18n="results.previous">← Previous</button><span id="page-info" class="caption" data-i18n="results.30ResultsPerPage">30 results per page</span><button id="next" class="quiet" disabled data-i18n="results.next">Next →</button></div>
       <div id="result-scroll-controls" class="result-scroll-controls" hidden>
-        <div class="result-scroll-buttons" role="group" aria-label="Scroll Results">
-          <button id="results-scroll-top" type="button" title="Scroll to Top of Results" aria-label="Scroll to Top of Results">▲</button>
-          <button id="results-scroll-bottom" type="button" title="Scroll to Bottom of Results" aria-label="Scroll to Bottom of Results">▼</button>
+        <div class="result-scroll-buttons" role="group" aria-label="Scroll Results" data-i18n-aria-label="results.scrollResults">
+          <button id="results-scroll-top" type="button" title="Scroll to Top of Results" aria-label="Scroll to Top of Results" data-i18n-title="results.scrollToTopOfResults" data-i18n-aria-label="results.scrollToTopOfResults">▲</button>
+          <button id="results-scroll-bottom" type="button" title="Scroll to Bottom of Results" aria-label="Scroll to Bottom of Results" data-i18n-title="results.scrollToBottomOfResults" data-i18n-aria-label="results.scrollToBottomOfResults">▼</button>
         </div>
       </div></section>
     </div>
-    <footer>Choice results with low selected probability, close alternatives or option integrity issues are provisional. Marked options and shortened instructions also need review. Probabilities are model estimates, not measured accuracy.</footer>
+    <footer data-i18n="results.choiceResultsWithLowSelectedProbabilityClose">Choice results with low selected probability, close alternatives or option integrity issues are provisional. Marked options and shortened instructions also need review. Probabilities are model estimates, not measured accuracy.</footer>
     </div>
     <section id="tasks-page" hidden aria-labelledby="tasks-title">
-      <section class="intro"><h1 id="tasks-title">Tasks</h1><p class="caption">Save and run data analysis tasks.</p></section>
+      <section class="intro"><h1 id="tasks-title" data-i18n="common.tasks">Tasks</h1><p class="caption" data-i18n="tasks.saveAndRunDataAnalysisTasks">Save and run data analysis tasks.</p></section>
       <section class="card actions-manager">
         <div id="task-registry">
-          <div class="card-title"><h2>Registered Tasks</h2><button id="add-task" type="button" class="quiet">Add Task</button></div>
-          <div class="action-search-row"><label for="task-search">Search Tasks</label><input id="task-search" type="search" placeholder="Task name…"></div>
+          <div class="card-title"><h2 data-i18n="tasks.registeredTasks">Registered Tasks</h2><button id="add-task" type="button" class="quiet" data-i18n="tasks.addTask">Add Task</button></div>
+          <div class="action-search-row"><label for="task-search" data-i18n="tasks.searchTasks">Search Tasks</label><input id="task-search" type="search" placeholder="Task name…" data-i18n-placeholder="tasks.taskName"></div>
           <div id="task-list"></div>
         </div>
-        <section id="task-view" hidden class="configuration-view" aria-label="Task details"></section>
-        <section id="task-history" hidden aria-label="Task execution history"></section>
+        <section id="task-view" hidden class="configuration-view" aria-label="Task details" data-i18n-aria-label="tasks.taskDetails"></section>
+        <section id="task-history" hidden aria-label="Task execution history" data-i18n-aria-label="tasks.taskExecutionHistory"></section>
         <section id="task-editor" hidden aria-labelledby="task-editor-title">
-          <div class="card-title"><h2 id="task-editor-title">Add Task</h2><button id="cancel-task" type="button" class="quiet">Cancel</button></div>
+          <div class="card-title"><h2 id="task-editor-title" data-i18n="tasks.addTask">Add Task</h2><button id="cancel-task" type="button" class="quiet" data-i18n="common.cancel">Cancel</button></div>
           <form id="task-form" novalidate>
             <div class="action-registration">
-              <label>Name<input id="task-name" type="text" required></label>
-              <label>Mode<select id="source-mode"><option value="batch">Batch</option><option value="realtime">Realtime</option></select></label>
-              <label id="task-trigger-field">Execution<select id="task-trigger"><option value="manual">Manual — run once</option><option value="cron">Cron Schedule</option></select></label>
-              <label id="task-cron-field" hidden>Cron Expression<input id="task-cron" type="text" placeholder="*/15 * * * *"></label>
-              <label id="task-timezone-field" hidden>Timezone (IANA)<input id="task-timezone" type="text" placeholder="Asia/Seoul"></label>
-              <label id="task-enabled-field" class="task-checkbox"><input id="task-enabled" type="checkbox">Enable Task</label>
-              <label id="task-resume-field" class="task-checkbox" hidden><input id="task-resume" type="checkbox">Start Realtime If No Recoverable Execution Exists</label>
+              <label data-i18n="common.name">Name<input id="task-name" type="text" required></label>
+              <label data-i18n="tasks.modeLabel">Mode<select id="source-mode"><option value="batch" data-i18n="common.batch">Batch</option><option value="realtime" data-i18n="common.realtime">Realtime</option></select></label>
+              <label id="task-trigger-field" data-i18n="common.execution">Execution<select id="task-trigger"><option value="manual" data-i18n="tasks.manualRunOnce">Manual — run once</option><option value="cron" data-i18n="tasks.cronSchedule">Cron Schedule</option></select></label>
+              <label id="task-cron-field" hidden data-i18n="tasks.cronExpression">Cron Expression<input id="task-cron" type="text" placeholder="*/15 * * * *"></label>
+              <label id="task-timezone-field" hidden data-i18n="tasks.timezoneIANA">Timezone (IANA)<input id="task-timezone" type="text" placeholder="Asia/Seoul"></label>
+              <label id="task-enabled-field" class="task-checkbox"><input id="task-enabled" type="checkbox"><span data-i18n="tasks.enableTask">Enable Task</span></label>
+              <label id="task-resume-field" class="task-checkbox" hidden><input id="task-resume" type="checkbox"><span data-i18n="tasks.startRealtimeIfNoRecoverableExecutionExists">Start Realtime If No Recoverable Execution Exists</span></label>
             </div>
             <p id="task-mode-note" class="caption"></p>
-            <h3>Sources and Decisions</h3>
-            <p class="caption">Select registered Sources. Choose Criteria, Events/Chunk, and Action for each Source. TEXT groups nonempty lines into chunks. JSONL processes one object per line using its configured content field.</p>
-            <button id="add-source" type="button" class="quiet">Add Source</button><button id="reset-sources" type="button" class="quiet">Reset Selections</button>
+            <h3 data-i18n="tasks.sourcesAndDecisions">Sources and Decisions</h3>
+            <p class="caption" data-i18n="tasks.selectRegisteredSourcesChooseCriteriaEventsChunk">Select registered Sources. Choose Criteria, Events/Chunk, and Action for each Source. TEXT groups nonempty lines into chunks. JSONL processes one object per line using its configured content field.</p>
+            <button id="add-source" type="button" class="quiet" data-i18n="tasks.addSource">Add Source</button><button id="reset-sources" type="button" class="quiet" data-i18n="tasks.resetSelections">Reset Selections</button>
             <textarea id="file-path" hidden aria-hidden="true"></textarea><div id="source-settings" class="source-settings input-column"></div>
-            <button id="save-task" type="submit" class="primary">Save Task</button>
+            <button id="save-task" type="submit" class="primary" data-i18n="tasks.saveTask">Save Task</button>
           </form>
         </section>
         <p id="task-message" role="status" class="caption"></p>
       </section>
     </section>
     <section id="settings-page" hidden aria-labelledby="settings-title">
-      <section class="intro"><h1 id="settings-title">Settings</h1><p id="settings-description" class="caption">Manage shared application settings.</p></section>
+      <section class="intro"><h1 id="settings-title" data-i18n="common.settings">Settings</h1><p id="settings-description" class="caption" data-i18n="settings.manageSharedApplicationSettings">Manage shared application settings.</p></section>
       <section id="settings-overview" class="card">
-        <div class="card-title"><h2>Settings Sections</h2></div>
+        <div class="card-title"><h2 data-i18n="settings.settingsSections">Settings Sections</h2></div>
         <div class="settings-links">
-          <a class="settings-link" href="/settings/ssh-keys"><strong>SSH Keys</strong><span class="caption">Manage authentication keys for SSH connections.</span></a>
-          <a class="settings-link" href="/settings/ssh-hosts"><strong>SSH Hosts</strong><span class="caption">Manage remote hosts and test SSH connections.</span></a>
-          <a class="settings-link" href="/settings/configuration"><strong>Configurations</strong><span class="caption">Manage decision engines, AI assistance, result display, and application maintenance.</span></a>
+          <a class="settings-link" href="/settings/ssh-keys"><strong data-i18n="settings.sshKeys">SSH Keys</strong><span class="caption" data-i18n="settings.manageAuthenticationKeysForSSHConnections">Manage authentication keys for SSH connections.</span></a>
+          <a class="settings-link" href="/settings/ssh-hosts"><strong data-i18n="settings.sshHosts">SSH Hosts</strong><span class="caption" data-i18n="settings.manageRemoteHostsAndTestSSHConnections">Manage remote hosts and test SSH connections.</span></a>
+          <a class="settings-link" href="/settings/configuration"><strong data-i18n="settings.configurations">Configurations</strong><span class="caption" data-i18n="settings.manageDecisionEnginesAIAssistanceResultDisplay">Manage decision engines, AI assistance, result display, and application maintenance.</span></a>
         </div>
       </section>
       <section id="settings-configuration" class="card" hidden>
         <form id="results-settings-form">
+          <fieldset class="criteria-section runtime-section">
+            <legend data-i18n="settings.interface">User Interface</legend>
+            <div class="runtime-fields">
+              <div class="runtime-field">
+                <label for="ui-language">
+                  <span data-i18n="settings.language">Language</span>
+                  <select id="ui-language" aria-describedby="language-help"></select>
+                </label>
+                <p id="language-help" class="caption" data-i18n="settings.languageHelp">Applies immediately to this browser and new AI Analysis requests. The page reloads.</p>
+                <p id="language-message" class="caption" role="status"></p>
+              </div>
+              <div class="runtime-field">
+                <label for="results-per-page">
+                  <span data-i18n="settings.resultsPerPageLabel">Results per Page</span>
+                  <select id="results-per-page" aria-describedby="results-per-page-help"><option value="10">10</option><option value="30" selected>30</option><option value="50">50</option><option value="100">100</option></select>
+                </label>
+                <p id="results-per-page-help" class="caption" data-i18n="settings.controlsDisplayedResultsOnlyStoredResultsAre">Controls displayed results only. Stored results are retained.</p>
+              </div>
+              <div class="runtime-field disclosure-defaults">
+                <span id="disclosure-label" data-i18n="settings.defaultSections">Result Card Sections Expanded by Default</span>
+                <div id="disclosure-options" role="group" aria-labelledby="disclosure-label" aria-describedby="disclosure-help"></div>
+                <p id="disclosure-help" class="caption" data-i18n="settings.defaultSectionsHelp">Selections are saved immediately in this browser for live results and history.</p>
+                <p id="disclosure-message" class="caption" role="status"></p>
+              </div>
+            </div>
+          </fieldset>
           <div id="runtime-configuration" aria-live="polite"></div>
-          <div class="configuration-row">
-            <label for="results-per-page"><strong>Results per Page</strong></label>
-            <select id="results-per-page"><option value="10">10</option><option value="30" selected>30</option><option value="50">50</option><option value="100">100</option></select>
-            <p class="caption">Controls displayed results only. Stored results are retained.</p>
-          </div>
-        <details id="environment-configuration" class="runtime-environment"><summary>Environment and Deployment</summary><div id="environment-settings"></div></details>
+        <details id="environment-configuration" class="runtime-environment"><summary data-i18n="settings.environmentAndDeployment">Environment and Deployment</summary><div id="environment-settings"></div></details>
         <div class="configuration-row">
-          <strong>Reset DeciFlow</strong>
-          <button id="reset-deciflow" class="danger" type="button" disabled>Reset DeciFlow</button>
-          <p class="caption">Permanently delete application data and restart DeciFlow. Data directory: <span id="reset-data-directory">Loading…</span></p>
+          <strong data-i18n="settings.resetDeciFlow">Reset DeciFlow</strong>
+          <button id="reset-deciflow" class="danger" type="button" disabled data-i18n="settings.resetDeciFlow">Reset DeciFlow</button>
+          <p class="caption"><span data-i18n="settings.permanentlyDeleteApplicationDataAndRestartDeciFlow">Permanently delete application data and restart DeciFlow. Data directory:</span> <span id="reset-data-directory" data-i18n="common.loading">Loading…</span></p>
         </div>
         <div class="configuration-row">
-          <strong>Restart DeciFlow</strong>
-          <button id="restart-deciflow" class="warning" type="button" disabled>Restart DeciFlow</button>
-          <p class="caption">Preserve data and restart the DeciFlow process. Active Tasks are suspended and recovered under the existing recovery policy. Laya and Docker deployment settings are not restarted.</p>
+          <strong data-i18n="settings.restartDeciFlowLabel">Restart DeciFlow</strong>
+          <button id="restart-deciflow" class="warning" type="button" disabled data-i18n="settings.restartDeciFlowLabel">Restart DeciFlow</button>
+          <p class="caption" data-i18n="settings.preserveDataAndRestartTheDeciFlowProcess">Preserve data and restart the DeciFlow process. Active Tasks are suspended and recovered under the existing recovery policy. Laya and Docker deployment settings are not restarted.</p>
         </div>
         <p id="configuration-message" class="caption" role="status" aria-live="polite"></p>
-          <button id="save-results-settings" class="primary" type="submit">Save Changes</button>
+          <button id="save-results-settings" class="primary" type="submit" data-i18n="common.saveChanges">Save Changes</button>
           <p id="results-settings-message" class="caption" role="status"></p>
         </form>
       </section>
-      <section id="settings-ssh-keys" class="card actions-manager settings-section" aria-label="SSH Keys">
+      <section id="settings-ssh-keys" class="card actions-manager settings-section" aria-label="SSH Keys" data-i18n-aria-label="settings.sshKeys">
         <div class="settings-section-body">
-        <p class="caption">Key pairs are stored in deciflow-data/ssh-keys. Private Key contents are never displayed. Public Keys are derived automatically. Keys used by SSH Hosts or running jobs cannot be deleted.</p>
+        <p class="caption" data-i18n="ssh.keyPairsAreStoredInDeciflowData">Key pairs are stored in deciflow-data/ssh-keys. Private Key contents are never displayed. Public Keys are derived automatically. Keys used by SSH Hosts or running jobs cannot be deleted.</p>
         <section id="ssh-key-registry" class="settings-subsection" aria-labelledby="registered-ssh-keys-title">
-          <div class="card-title"><h3 id="registered-ssh-keys-title">Registered Keys</h3><button id="open-add-ssh-key" type="button" class="quiet">Add Key</button></div>
-          <div class="action-search-row"><label for="ssh-key-search">Search Keys</label><input id="ssh-key-search" type="search" placeholder="Key name…"></div>
+          <div class="card-title"><h3 id="registered-ssh-keys-title" data-i18n="ssh.registeredKeys">Registered Keys</h3><button id="open-add-ssh-key" type="button" class="quiet" data-i18n="ssh.addKey">Add Key</button></div>
+          <div class="action-search-row"><label for="ssh-key-search" data-i18n="ssh.searchKeys">Search Keys</label><input id="ssh-key-search" type="search" placeholder="Key name…" data-i18n-placeholder="ssh.keyName"></div>
           <div id="ssh-key-list"></div>
         </section>
-        <section id="ssh-key-view" class="configuration-view" hidden aria-label="SSH Key details"></section>
+        <section id="ssh-key-view" class="configuration-view" hidden aria-label="SSH Key details" data-i18n-aria-label="ssh.sshKeyDetails"></section>
         <section id="ssh-key-editor" class="settings-subsection" hidden aria-labelledby="add-ssh-key-title">
-        <div class="card-title"><h3 id="add-ssh-key-title">Add SSH Key</h3><button id="cancel-ssh-key" type="button" class="quiet">Cancel</button></div>
+        <div class="card-title"><h3 id="add-ssh-key-title" data-i18n="ssh.addSSHKey">Add SSH Key</h3><button id="cancel-ssh-key" type="button" class="quiet" data-i18n="common.cancel">Cancel</button></div>
         <form id="ssh-key-form" class="action-registration" novalidate>
-          <label>Name<input id="ssh-key-name" type="text" required maxlength="64" autocomplete="off"></label>
+          <label data-i18n="common.name">Name<input id="ssh-key-name" type="text" required maxlength="64" autocomplete="off"></label>
           <div id="ssh-key-material">
-          <label>Registration Method<select id="ssh-key-method"><option value="upload">Upload Private Key</option><option value="path">Private Key File Path</option><option value="paste">Paste Private Key</option></select></label>
-          <label id="ssh-key-paste-field" hidden>Private Key<input id="ssh-key-paste" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste the complete private key"></label>
-          <label id="ssh-key-path-field" hidden>Private Key File Path<input id="ssh-key-path" type="text" placeholder="/path/to/private_key" autocomplete="off"></label>
-          <label id="ssh-key-upload-field">Private Key File<input id="ssh-key-file" type="file" required></label>
-          <p class="caption">Use a dedicated key without a passphrase. File paths refer to the DeciFlow server or container. All methods copy the key into managed storage and derive its public key; the original file is unchanged.</p>
+          <label data-i18n="ssh.registrationMethod">Registration Method<select id="ssh-key-method"><option value="upload" data-i18n="ssh.uploadPrivateKey">Upload Private Key</option><option value="path" data-i18n="ssh.privateKeyFilePath">Private Key File Path</option><option value="paste" data-i18n="ssh.pastePrivateKey">Paste Private Key</option></select></label>
+          <label id="ssh-key-paste-field" hidden data-i18n="ssh.privateKey">Private Key<input id="ssh-key-paste" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste the complete private key" data-i18n-placeholder="ssh.pasteTheCompletePrivateKey"></label>
+          <label id="ssh-key-path-field" hidden data-i18n="ssh.privateKeyFilePath">Private Key File Path<input id="ssh-key-path" type="text" placeholder="/path/to/private_key" autocomplete="off"></label>
+          <label id="ssh-key-upload-field" data-i18n="ssh.privateKeyFile">Private Key File<input id="ssh-key-file" type="file" required></label>
+          <p class="caption" data-i18n="ssh.useADedicatedKeyWithoutAPassphrase">Use a dedicated key without a passphrase. File paths refer to the DeciFlow server or container. All methods copy the key into managed storage and derive its public key; the original file is unchanged.</p>
           </div>
-          <button id="add-ssh-key" type="submit" class="primary">Add Key</button>
+          <button id="add-ssh-key" type="submit" class="primary" data-i18n="ssh.addKey">Add Key</button>
         </form>
         </section>
         <p id="ssh-key-message" role="status" class="caption"></p>
         </div>
       </section>
-      <section id="settings-ssh-hosts" class="card actions-manager settings-section" aria-label="SSH Hosts">
+      <section id="settings-ssh-hosts" class="card actions-manager settings-section" aria-label="SSH Hosts" data-i18n-aria-label="settings.sshHosts">
         <div class="settings-section-body">
           <div id="ssh-host-registry">
-            <div class="card-title"><h3>Registered Hosts</h3><button id="open-add-ssh-host" type="button" class="quiet">Add Host</button></div>
-            <div class="action-search-row"><label for="ssh-host-search">Search Hosts</label><input id="ssh-host-search" type="search" placeholder="Name or address…"></div>
-            <p class="caption">Connections are checked once per visit, one host at a time. Use Test Connection to check again or approve an unknown host key.</p>
+            <div class="card-title"><h3 data-i18n="ssh.registeredHosts">Registered Hosts</h3><button id="open-add-ssh-host" type="button" class="quiet" data-i18n="ssh.addHost">Add Host</button></div>
+            <div class="action-search-row"><label for="ssh-host-search" data-i18n="ssh.searchHosts">Search Hosts</label><input id="ssh-host-search" type="search" placeholder="Name or address…" data-i18n-placeholder="ssh.nameOrAddress"></div>
+            <p class="caption" data-i18n="ssh.connectionsAreCheckedOncePerVisitOne">Connections are checked once per visit, one host at a time. Use Test Connection to check again or approve an unknown host key.</p>
             <div id="ssh-host-list"></div>
           </div>
-          <section id="ssh-host-view" class="configuration-view" hidden aria-label="SSH Host details"></section>
+          <section id="ssh-host-view" class="configuration-view" hidden aria-label="SSH Host details" data-i18n-aria-label="ssh.sshHostDetails"></section>
           <section id="ssh-host-editor" hidden aria-labelledby="ssh-host-editor-title">
-            <div class="card-title"><h3 id="ssh-host-editor-title">Add SSH Host</h3><button id="cancel-ssh-host" type="button" class="quiet">Cancel</button></div>
+            <div class="card-title"><h3 id="ssh-host-editor-title" data-i18n="ssh.addSSHHost">Add SSH Host</h3><button id="cancel-ssh-host" type="button" class="quiet" data-i18n="common.cancel">Cancel</button></div>
             <form id="ssh-host-form" class="action-registration" novalidate>
-              <label>Name<input id="ssh-host-name" type="text" required></label>
-              <label>SSH Host<input id="ssh-host-address" type="text" required placeholder="host.example.com"></label>
-              <label>SSH Port<input id="ssh-host-port" type="number" min="1" max="65535" value="22" required></label>
-              <label>SSH User<input id="ssh-host-user" type="text" required></label>
-              <label>SSH Key<select id="ssh-host-key" required></select></label>
-              <p class="caption">Manage keys in SSH Keys above. Test Connection asks you to approve unknown host fingerprints. Approved keys use DeciFlow’s dedicated ssh-hosts/known_hosts in the data volume, separate from ~/.ssh/known_hosts. Saved changes apply to new runs; running jobs keep their connection settings.</p>
-              <button id="test-ssh-host" type="button" class="quiet">Test Connection</button>
+              <label data-i18n="common.name">Name<input id="ssh-host-name" type="text" required></label>
+              <label data-i18n="ssh.sshHost">SSH Host<input id="ssh-host-address" type="text" required placeholder="host.example.com"></label>
+              <label data-i18n="ssh.sshPort">SSH Port<input id="ssh-host-port" type="number" min="1" max="65535" value="22" required></label>
+              <label data-i18n="ssh.sshUser">SSH User<input id="ssh-host-user" type="text" required></label>
+              <label data-i18n="ssh.sshKey">SSH Key<select id="ssh-host-key" required></select></label>
+              <p class="caption" data-i18n="ssh.manageKeysInSSHKeysAboveTest">Manage keys in SSH Keys above. Test Connection asks you to approve unknown host fingerprints. Approved keys use DeciFlow’s dedicated ssh-hosts/known_hosts in the data volume, separate from ~/.ssh/known_hosts. Saved changes apply to new runs; running jobs keep their connection settings.</p>
+              <button id="test-ssh-host" type="button" class="quiet" data-i18n="ssh.testConnection">Test Connection</button>
               <p id="ssh-host-test-result" class="caption" role="status" aria-live="polite"></p>
-              <button id="save-ssh-host" type="submit" class="primary">Save Host</button>
+              <button id="save-ssh-host" type="submit" class="primary" data-i18n="ssh.saveHost">Save Host</button>
             </form>
           </section>
           <p id="ssh-host-message" role="status" class="caption"></p>
@@ -200,51 +221,51 @@
       </section>
     </section>
     <section id="sources-page" hidden aria-labelledby="sources-title">
-      <section class="intro"><h1 id="sources-title">Sources</h1><p class="caption">Define reusable input files and patterns.</p></section>
+      <section class="intro"><h1 id="sources-title" data-i18n="sources.sources">Sources</h1><p class="caption" data-i18n="sources.defineReusableInputFilesAndPatterns">Define reusable input files and patterns.</p></section>
       <section class="card actions-manager">
         <div id="source-list">
-          <div class="card-title"><h2>Registered Sources</h2><button id="add-registered-source" type="button" class="quiet">Add Source</button></div>
-          <div class="action-search-row"><label for="source-search">Search Sources</label><input id="source-search" type="search" placeholder="Name, path, or host…"></div>
+          <div class="card-title"><h2 data-i18n="sources.registeredSources">Registered Sources</h2><button id="add-registered-source" type="button" class="quiet" data-i18n="tasks.addSource">Add Source</button></div>
+          <div class="action-search-row"><label for="source-search" data-i18n="sources.searchSources">Search Sources</label><input id="source-search" type="search" placeholder="Name, path, or host…" data-i18n-placeholder="sources.namePathOrHost"></div>
           <div id="source-registry"></div>
         </div>
-        <section id="source-view" class="configuration-view" hidden aria-label="Source configuration"></section>
-        <button id="cancel-source" type="button" class="quiet" hidden>Cancel Edit</button>
+        <section id="source-view" class="configuration-view" hidden aria-label="Source configuration" data-i18n-aria-label="sources.sourceConfiguration"></section>
+        <button id="cancel-source" type="button" class="quiet" hidden data-i18n="sources.cancelEdit">Cancel Edit</button>
         <div id="source-editor" hidden></div>
-        <button id="save-sources" type="button" class="primary" disabled>Save Changes</button>
+        <button id="save-sources" type="button" class="primary" disabled data-i18n="common.saveChanges">Save Changes</button>
         <p id="source-message" role="status" class="caption"></p>
       </section>
     </section>
     <section id="criteria-page" hidden aria-labelledby="criteria-title">
-      <section class="intro"><h1 id="criteria-title">Criteria</h1><p class="caption">Define typed decisions, their criteria, and result summaries.</p></section>
+      <section class="intro"><h1 id="criteria-title" data-i18n="common.criteria">Criteria</h1><p class="caption" data-i18n="criteria.defineTypedDecisionsTheirCriteriaAndResult">Define typed decisions, their criteria, and result summaries.</p></section>
       <section class="card actions-manager">
         <div id="criteria-list">
-        <div class="card-title"><h2>Criteria</h2><button id="add-criteria" type="button" class="quiet" disabled>Add Profile</button></div>
-        <p class="caption">View, edit, clone, or delete any profile. Update Task assignments before deleting a profile they use. Running jobs keep their original criteria.</p>
-        <div class="action-search-row"><label for="criteria-search">Search by Name</label><input id="criteria-search" type="search" placeholder="Profile name…"></div>
+        <div class="card-title"><h2 data-i18n="common.criteria">Criteria</h2><button id="add-criteria" type="button" class="quiet" disabled data-i18n="criteria.addProfile">Add Profile</button></div>
+        <p class="caption" data-i18n="criteria.viewEditCloneOrDeleteAnyProfile">View, edit, clone, or delete any profile. Update Task assignments before deleting a profile they use. Running jobs keep their original criteria.</p>
+        <div class="action-search-row"><label for="criteria-search" data-i18n="criteria.searchByName">Search by Name</label><input id="criteria-search" type="search" placeholder="Profile name…" data-i18n-placeholder="criteria.profileName"></div>
         <div id="criteria-registry"></div>
         </div>
-        <section id="criteria-view" class="configuration-view" hidden aria-label="Criteria configuration"></section>
-        <button id="cancel-criteria" type="button" class="quiet" hidden>Cancel Edit</button>
+        <section id="criteria-view" class="configuration-view" hidden aria-label="Criteria configuration" data-i18n-aria-label="criteria.criteriaConfiguration"></section>
+        <button id="cancel-criteria" type="button" class="quiet" hidden data-i18n="sources.cancelEdit">Cancel Edit</button>
         <p id="criteria-message" role="status" class="caption"></p>
         <div id="criteria-editor" hidden></div>
-        <button id="save-criteria" type="button" class="primary" disabled>Save Changes</button>
+        <button id="save-criteria" type="button" class="primary" disabled data-i18n="common.saveChanges">Save Changes</button>
       </section>
     </section>
     <section id="actions-page" hidden aria-labelledby="actions-title">
-      <section class="intro"><h1 id="actions-title">Actions</h1><p class="caption">Run Python handlers after successful decisions.</p></section>
+      <section class="intro"><h1 id="actions-title" data-i18n="common.actions">Actions</h1><p class="caption" data-i18n="actions.runPythonHandlersAfterSuccessfulDecisions">Run Python handlers after successful decisions.</p></section>
       <section class="card actions-manager">
         <div id="action-list">
-        <div class="card-title"><h2>Python Actions</h2><button id="add-action" type="button" class="quiet">Add Action</button></div>
-        <p class="caption">Each handler receives one successful decision JSON on stdin. Add or edit an Action, then save to prepare its environment. Deletions apply when you save. Scripts run with DeciFlow permissions. Timeout: 30 seconds; no automatic retries.</p>
-        <div class="action-search-row"><label for="action-search">Search by Name</label><input id="action-search" type="search" placeholder="Action name…"></div>
-        <p class="caption">Environment Ready confirms local setup only. It does not test the destination. Reset venv deletes the current virtual environment and rebuilds it using saved settings and locked dependencies.</p>
+        <div class="card-title"><h2 data-i18n="actions.pythonActions">Python Actions</h2><button id="add-action" type="button" class="quiet" data-i18n="actions.addAction">Add Action</button></div>
+        <p class="caption" data-i18n="actions.eachHandlerReceivesOneSuccessfulDecisionJSON">Each handler receives one successful decision JSON on stdin. Add or edit an Action, then save to prepare its environment. Deletions apply when you save. Scripts run with DeciFlow permissions. Timeout: 30 seconds; no automatic retries.</p>
+        <div class="action-search-row"><label for="action-search" data-i18n="criteria.searchByName">Search by Name</label><input id="action-search" type="search" placeholder="Action name…" data-i18n-placeholder="actions.actionName"></div>
+        <p class="caption" data-i18n="actions.environmentReadyConfirmsLocalSetupOnlyIt">Environment Ready confirms local setup only. It does not test the destination. Reset venv deletes the current virtual environment and rebuilds it using saved settings and locked dependencies.</p>
         <div id="action-registry"></div>
         </div>
-        <section id="action-view" class="configuration-view" hidden aria-label="Action configuration"></section>
-        <button id="cancel-action" type="button" class="quiet" hidden>Cancel Edit</button>
+        <section id="action-view" class="configuration-view" hidden aria-label="Action configuration" data-i18n-aria-label="actions.actionConfiguration"></section>
+        <button id="cancel-action" type="button" class="quiet" hidden data-i18n="sources.cancelEdit">Cancel Edit</button>
         <span id="action-environment-status" class="action-status" role="status" hidden></span>
         <div id="action-editor" hidden></div>
-        <button id="save-actions" type="button" class="primary">Save &amp; Prepare Environments</button>
+        <button id="save-actions" type="button" class="primary" data-i18n="actions.savePrepareEnvironments">Save &amp; Prepare Environments</button>
         <p id="action-message" role="status" class="caption"></p>
       </section>
     </section>
@@ -252,63 +273,64 @@
   <dialog id="ssh-trust-dialog" class="ssh-trust-dialog" aria-labelledby="ssh-trust-title" aria-describedby="ssh-trust-description">
     <form method="dialog">
       <header class="ssh-trust-header">
-        <div><p class="eyebrow">SSH Verification</p><h2 id="ssh-trust-title">Trust This Host?</h2></div>
-        <button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel host key approval">×</button>
+        <div><p class="eyebrow" data-i18n="ssh.sshVerification">SSH Verification</p><h2 id="ssh-trust-title" data-i18n="ssh.trustThisHost">Trust This Host?</h2></div>
+        <button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel host key approval" data-i18n-aria-label="ssh.cancelHostKeyApproval">×</button>
       </header>
       <div class="ssh-trust-body">
-        <p id="ssh-trust-description">DeciFlow has not approved this host key yet. Verify its fingerprint with the host administrator before trusting it.</p>
-        <dl class="ssh-trust-details"><div><dt>Host</dt><dd id="ssh-trust-host"></dd></div><div><dt>Key type</dt><dd id="ssh-trust-algorithm"></dd></div></dl>
-        <label class="ssh-trust-label" for="ssh-trust-fingerprint">SHA256 fingerprint</label>
+        <p id="ssh-trust-description" data-i18n="ssh.deciflowHasNotApprovedThisHostKey">DeciFlow has not approved this host key yet. Verify its fingerprint with the host administrator before trusting it.</p>
+        <dl class="ssh-trust-details"><div><dt data-i18n="common.host">Host</dt><dd id="ssh-trust-host"></dd></div><div><dt data-i18n="ssh.keyType">Key type</dt><dd id="ssh-trust-algorithm"></dd></div></dl>
+        <label class="ssh-trust-label" for="ssh-trust-fingerprint" data-i18n="ssh.sha256Fingerprint">SHA256 fingerprint</label>
         <code id="ssh-trust-fingerprint" class="ssh-trust-fingerprint"></code>
-        <p class="caption">If you trust this key, DeciFlow will remember it for future connections.</p>
+        <p class="caption" data-i18n="ssh.ifYouTrustThisKeyDeciFlowWill">If you trust this key, DeciFlow will remember it for future connections.</p>
       </div>
-      <footer class="ssh-trust-actions"><button id="ssh-trust-cancel" type="submit" value="cancel" class="quiet" autofocus>Cancel</button><button id="ssh-trust-approve" type="submit" value="approve" class="primary">Trust &amp; Connect</button></footer>
+      <footer class="ssh-trust-actions"><button id="ssh-trust-cancel" type="submit" value="cancel" class="quiet" autofocus data-i18n="common.cancel">Cancel</button><button id="ssh-trust-approve" type="submit" value="approve" class="primary" data-i18n="ssh.trustConnect">Trust &amp; Connect</button></footer>
     </form>
   </dialog>
   <dialog id="references-dialog" class="ssh-trust-dialog references-dialog" aria-labelledby="references-title" aria-describedby="references-summary">
     <form method="dialog">
-      <header class="ssh-trust-header"><h2 id="references-title">References</h2><button type="submit" value="close" class="quiet ssh-trust-close" aria-label="Close references">×</button></header>
+      <header class="ssh-trust-header"><h2 id="references-title" data-i18n="common.references">References</h2><button type="submit" value="close" class="quiet ssh-trust-close" aria-label="Close references" data-i18n-aria-label="common.closeReferences">×</button></header>
       <div class="ssh-trust-body"><strong id="references-name"></strong><p id="references-summary" role="status" class="caption"></p><div id="references-content"></div></div>
-      <footer class="ssh-trust-actions"><button type="submit" value="close" class="quiet" autofocus>Close</button></footer>
+      <footer class="ssh-trust-actions"><button type="submit" value="close" class="quiet" autofocus data-i18n="common.close">Close</button></footer>
     </form>
   </dialog>
   <dialog id="delete-dialog" class="ssh-trust-dialog delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
     <form method="dialog">
-      <header class="ssh-trust-header"><h2 id="delete-title">Confirm Deletion</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel deletion">×</button></header>
+      <header class="ssh-trust-header"><h2 id="delete-title" data-i18n="common.confirmDeletion">Confirm Deletion</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel deletion" data-i18n-aria-label="common.cancelDeletion">×</button></header>
       <div class="ssh-trust-body"><strong id="delete-name"></strong><p id="delete-description"></p><ul id="delete-references" hidden></ul></div>
-      <footer class="ssh-trust-actions"><button id="delete-cancel" type="submit" value="cancel" class="quiet" autofocus>Cancel</button><button id="delete-approve" type="submit" value="delete" class="danger">Delete</button></footer>
+      <footer class="ssh-trust-actions"><button id="delete-cancel" type="submit" value="cancel" class="quiet" autofocus data-i18n="common.cancel">Cancel</button><button id="delete-approve" type="submit" value="delete" class="danger" data-i18n="common.deleteLabel">Delete</button></footer>
     </form>
   </dialog>
   <dialog id="source-hosts-dialog" class="ssh-trust-dialog source-hosts-dialog" aria-labelledby="source-hosts-title" aria-describedby="source-hosts-count">
     <form method="dialog">
-      <header class="ssh-trust-header"><h2 id="source-hosts-title">Source Hosts Detail</h2><button type="submit" value="close" class="quiet ssh-trust-close" aria-label="Close source host details">×</button></header>
+      <header class="ssh-trust-header"><h2 id="source-hosts-title" data-i18n="results.sourceHostsDetail">Source Hosts Detail</h2><button type="submit" value="close" class="quiet ssh-trust-close" aria-label="Close source host details" data-i18n-aria-label="common.closeSourceHostDetails">×</button></header>
       <div class="ssh-trust-body">
         <p id="source-hosts-count" class="caption"></p>
-        <div class="source-hosts-scroll"><table class="source-hosts-table"><thead><tr><th scope="col">Host</th><th scope="col">Collection</th><th scope="col">Success / Failed / Total</th></tr></thead><tbody id="source-hosts-rows"></tbody></table></div>
+        <div class="source-hosts-scroll"><table class="source-hosts-table"><thead><tr><th scope="col" data-i18n="common.host">Host</th><th scope="col" data-i18n="common.collection">Collection</th><th scope="col" data-i18n="results.successFailedTotal">Success / Failed / Total</th></tr></thead><tbody id="source-hosts-rows"></tbody></table></div>
       </div>
-      <footer class="ssh-trust-actions"><button type="submit" value="close" class="quiet" autofocus>Close</button></footer>
+      <footer class="ssh-trust-actions"><button type="submit" value="close" class="quiet" autofocus data-i18n="common.close">Close</button></footer>
     </form>
   </dialog>
   <dialog id="reset-dialog" class="ssh-trust-dialog delete-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
     <form method="dialog">
-      <header class="ssh-trust-header"><h2 id="reset-title">Reset DeciFlow?</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel reset">×</button></header>
+      <header class="ssh-trust-header"><h2 id="reset-title" data-i18n="settings.resetDeciFlowLabel">Reset DeciFlow?</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel reset" data-i18n-aria-label="settings.cancelReset">×</button></header>
       <div class="ssh-trust-body">
-        <p id="reset-description"><strong>This permanently deletes all DeciFlow application data. This cannot be undone.</strong></p>
-        <p>All running Tasks will stop. Tasks, Sources, custom Criteria, Actions and their environments, results, run history, reviews, SSH Hosts, trusted host keys, and saved settings will be deleted. SSH Keys and their registration will be preserved.</p>
-        <p>Everything inside <strong id="reset-confirm-directory"></strong> will be removed, including hidden files. Back up anything you need before continuing.</p>
-        <p>DeciFlow will restart with its default configuration. The data directory itself, application files, .env, input files outside this directory, and logs outside this directory are retained.</p>
+        <p id="reset-description"><strong data-i18n="settings.thisPermanentlyDeletesAllDeciFlowApplicationData">This permanently deletes all DeciFlow application data. This cannot be undone.</strong></p>
+        <p data-i18n="settings.allRunningTasksWillStopTasksSources">All running Tasks will stop. Tasks, Sources, custom Criteria, Actions and their environments, results, run history, reviews, SSH Hosts, trusted host keys, and saved settings will be deleted. SSH Keys and their registration will be preserved.</p>
+        <p><span data-i18n="settings.everythingInside">Everything inside</span> <strong id="reset-confirm-directory"></strong> <span data-i18n="settings.willBeRemovedIncludingHiddenFilesBack">will be removed, including hidden files. Back up anything you need before continuing.</span></p>
+        <p data-i18n="settings.deciflowWillRestartWithItsDefaultConfiguration">DeciFlow will restart with its default configuration. The data directory itself, application files, .env, input files outside this directory, and logs outside this directory are retained.</p>
       </div>
-      <footer class="ssh-trust-actions"><button type="submit" value="cancel" class="quiet" autofocus>Cancel</button><button id="confirm-reset" type="submit" value="reset" class="danger">Yes, Reset DeciFlow</button></footer>
+      <footer class="ssh-trust-actions"><button type="submit" value="cancel" class="quiet" autofocus data-i18n="common.cancel">Cancel</button><button id="confirm-reset" type="submit" value="reset" class="danger" data-i18n="settings.yesResetDeciFlow">Yes, Reset DeciFlow</button></footer>
     </form>
   </dialog>
   <dialog id="maintenance-dialog" class="ssh-trust-dialog" aria-labelledby="maintenance-title">
     <form method="dialog">
-      <header class="ssh-trust-header"><h2 id="maintenance-title">Restart DeciFlow?</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel">×</button></header>
+      <header class="ssh-trust-header"><h2 id="maintenance-title" data-i18n="settings.restartDeciFlow">Restart DeciFlow?</h2><button type="submit" value="cancel" class="quiet ssh-trust-close" aria-label="Cancel" data-i18n-aria-label="common.cancel">×</button></header>
       <div class="ssh-trust-body"><p id="maintenance-description"></p></div>
-      <footer class="ssh-trust-actions"><button type="submit" value="cancel" class="quiet" autofocus>Cancel</button><button id="maintenance-approve" type="submit" value="approve" class="quiet">Restart DeciFlow</button></footer>
+      <footer class="ssh-trust-actions"><button type="submit" value="cancel" class="quiet" autofocus data-i18n="common.cancel">Cancel</button><button id="maintenance-approve" type="submit" value="approve" class="quiet" data-i18n="settings.restartDeciFlowLabel">Restart DeciFlow</button></footer>
     </form>
   </dialog>
   <div id="task-monitor-tooltip" class="task-monitor-tooltip" role="tooltip" hidden></div>
   <script src="/vendor/prism/prism-python-1.30.0.min.js" data-manual></script>
+  <script src="/vendor/i18next/i18next-25.6.3.min.js"></script>
   <script type="module" src="/app.js"></script>
 </body></html>

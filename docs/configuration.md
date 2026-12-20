@@ -2,7 +2,7 @@
 
 [English](configuration.md) | [한국어](configuration.ko.md) | [Documentation](README.md) | [README](../README.md)
 
-- DeciFlow operational settings can be edited in **Settings → Configurations**. Saved UI overrides take precedence over `.env`/process environment values, then code defaults. Clearing **Use UI Override** restores the environment/default value.
+- DeciFlow operational settings can be edited in **Settings → Configurations**. Saved UI overrides take precedence over `.env`/process environment values, then code defaults. Editing a field automatically selects **Use UI Override** for that field. Clear it to restore the environment value or default. Click **Save Changes** to apply.
 - The initial environment setup remains in `.env`. Laya server settings are managed on the Laya host; Compose shares `LAYA_API_KEY` with DeciFlow. `COMPOSE_PROFILES` selects `cpu` or `cuda`; empty starts no local Laya container.
 
 ## Environment File Locations
@@ -177,13 +177,26 @@ See [Reset DeciFlow](#reset-deciflow) for full reset scope,
 - Trusted UI origins only: `POST /api/reset/status` describes the directory and server instance; `POST /api/reset` requires `{ "confirmation": "RESET DECIFLOW" }` and returns HTTP 202 before graceful shutdown. Repeated requests during a reset are rejected.
 - Protected system/project roots and a symlink used as the data root are rejected. This maintenance API has the same trusted-origin boundary as file and Action management; do not expose it to untrusted users.
 
-In **Settings → Configurations**, edit settings and select **Save Changes** at the bottom to apply them together. **Reset DeciFlow** is a separate immediate action with its own confirmation.
+## Interface Language
+
+1. Open **Settings → Configurations → User Interface → Language** and select **한국어 (KOR)**.
+2. To switch back, choose **English (ENG)** under **설정 → 환경 설정 → 사용자 인터페이스 → 언어**.
+
+- The selection is saved immediately in browser storage for this site and reloads the current tab. Save or discard pending settings first.
+- New AI Analysis windows use the selected language. Reloading an existing analysis window may incur another API charge.
+- English is the default and fallback. Set the language separately for each browser and origin.
+- User input, Criteria content, stored results and external diagnostics retain their original text.
+
+## Result Card Defaults
+
+- Under **Settings → Configurations → User Interface**, select **Input**, **Details**, **Response**, or **Review** to expand those sections by default. All start collapsed.
+- Selections are saved immediately in this browser for live results and history. Individual card toggles survive redraws and pagination for the current run. A shared link opens its requested section.
 
 ## Runtime configurations
 
 - **Configurations → Save Changes** saves results per page and enabled runtime overrides atomically in SQLite.
 - Runtime fields cover Decision Engine, Laya URL/model/total and question token budgets/concurrency, Jev model/request byte budget/concurrency, and OpenAI Criteria authoring model.
-- Each field shows its environment identifier, source, application timing, concise help, and the English reference comments from `.env.example`. Both engines' effective configuration is validated before saving.
+- Each field shows its environment identifier, source, application timing, concise help, and the localized reference comments from `.env.example`. Both engines' effective configuration is validated before saving.
 - Switching to Jev requires a configured `JEV_API_KEY` and an explicit cost confirmation; there is no fallback. The browser reloads to reflect saved runtime settings; the server need not restart.
 
 - New runs use the saved configuration. Active runs retain their engine, model, URL, budgets and concurrency. Recoverable new runs persist these non-secret settings and restore them even if Configurations changed.

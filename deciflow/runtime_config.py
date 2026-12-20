@@ -96,22 +96,26 @@ def effective_values(overrides: dict[str, str] | None = None) -> dict[str, str]:
     }
 
 
-def configuration_description() -> dict[str, Any]:
+def configuration_description(language: str = "en") -> dict[str, Any]:
     """Return editable fields and safe environment-only information."""
     overrides = load_overrides()
     values = effective_values(overrides)
     references: dict[str, str] = {}
     comments: list[str] = []
+    korean: list[str] = []
     for line in (RESOURCE_ROOT / ".env.example").read_text().splitlines():
         if line.startswith("#"):
             text = line.lstrip("# ")
-            if text and not re.search(r"[가-힣]", text):
+            if re.search(r"[가-힣]", text):
+                korean.append(text)
+            elif text:
                 comments.append(text)
         elif "=" in line:
-            references[line.split("=", 1)[0]] = "\n".join(comments)
-            comments = []
-        else:
-            comments = []
+            lines = korean if language == "ko" and korean else comments
+            references[line.split("=", 1)[0]] = "\n".join(lines)
+        if not line.startswith("#"):
+            comments.clear()
+            korean.clear()
     fields = []
     for key, (label, group, default, options, help_text) in FIELDS.items():
         fields.append(

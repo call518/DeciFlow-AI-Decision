@@ -135,6 +135,7 @@ See [Task recovery](docs/tasks.md#recovery-after-a-server-restart) and
 
 ## Capabilities
 
+- **Interface language** — Choose English or 한국어 in **Settings → Configurations → User Interface**. DeciFlow remembers the choice in this browser and uses it for new AI Analysis windows.
 - **AI Analysis:** review a selected result against its saved input and Criteria
   in a movable, resizable popup window. Requires a separate OpenAI analysis model and incurs API
   charges. See [result analysis](docs/results.md#ai-analysis).

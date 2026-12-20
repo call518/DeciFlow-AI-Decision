@@ -37,8 +37,14 @@ Action 테스트는 세션당 한 번 PyPI·패키지 인덱스에서 버전이 
 UI 회귀 테스트(Node.js는 테스트에만 필요):
 
 ```bash
-node --test tests/test_ui.mjs
+node --test tests/test_ui.mjs tests/test_analysis_ui.mjs tests/test_i18n.mjs
 ```
+
+## UI 번역 관리
+
+- `public/locales/en.json`과 `ko.json`은 기능별로 묶은 i18next 번역 파일입니다. HTML에는 `data-i18n`, 동적 문구에는 `t('common.saveChanges')`처럼 같은 키를 사용합니다.
+- 언어를 추가하려면 영어 파일을 복사해 번역하고 `public/i18n.js`의 언어 목록과 `deciflow/server.py`의 정적 파일 목록에 등록하세요. AI 분석의 허용 언어와 프롬프트도 함께 갱신하세요.
+- CI에서 번역 키, 빈 값, 문장 내 변수와 영어·한국어 Chrome 동작을 검사합니다. 서버 오류는 알려진 문구만 번역합니다. 원본 데이터와 식별자는 번역하지 마세요.
 
 ## 잠금 파일과 Chrome 검사
 

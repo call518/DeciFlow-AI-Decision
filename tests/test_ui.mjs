@@ -1,3 +1,4 @@
+import { t } from './ui_locale.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -67,6 +68,7 @@ function workspace(events, status, storage = { getItem: () => null, setItem() {}
     setAttribute(name, value) { this.attributes[name] = value; },
   });
   const context = vm.createContext({
+    t, apiError:message=>message, language:'en', setupLanguage() {},
     URLSearchParams,
     Prism:prismRuntime.Prism, crypto: webcrypto, structuredClone, systemProfile, profileFixture, systemResult, sampleProfileIds,
     ...(navigation ? { location: navigation, addEventListener: (name, handler) => listeners.set(name, handler) } : {}),
@@ -115,7 +117,7 @@ function workspace(events, status, storage = { getItem: () => null, setItem() {}
   context.document.getElementById('review-filter').value = 'all';
   context.document.getElementById('processing-filter').value = 'all';
   const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  vm.runInContext(source.replace(/^import .*;\n/, ''), context);
+  vm.runInContext(source.replace(/^import .*;\n/gm, ''), context);
   vm.runInContext("sourcesLoaded = true; registeredTasks=[{id:'test-task',name:'Test Task',mode:'batch',sources:[],timezone:'UTC',cron:'',enabled:true}];selectedTaskId='test-task';renderTaskMonitor()", context);
   workspaceContexts.set(nodes, context);
   return { nodes, context, requests, listeners };
@@ -287,7 +289,7 @@ test('connection status shares the title row without a breadcrumb header', () =>
   assert.ok(!html.includes('Workspace / Log classification'));
   assert.ok(!html.includes('<header>'));
   const title = html.match(/<div class="intro-title">(.*?)<\/div>/s)[1];
-  assert.ok(title.includes('<h1>Main</h1>'));
+  assert.ok(title.includes('<h1 data-i18n="common.main">Main</h1>'));
   assert.ok(!html.includes('LOG INTELLIGENCE'));
   assert.ok(!html.includes('LOG COLLECTION'));
   assert.ok(title.includes('id="status"'));
@@ -2028,7 +2030,7 @@ test('Main uses Task row clicks for viewing and has no duplicate Run button', ()
   const script=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
   assert.equal(script.includes('View running'),false);
   assert.match(script,/return handleSelectTask\(task.id\)/);
-  assert.match(script,/Click its Task in the running list to reconnect/);
+  assert.match(t('results.serverJobContinuesClickItsTaskIn'),/Click its Task in the running list to reconnect/);
 });
 
 test('Sidebar places DeciFlow host information above Main and keeps SSH management in Settings', () => {
@@ -2315,7 +2317,7 @@ test('Hidden dashboards defer scheduled DOM work and catch up on return', async 
 test('Task Monitor only lists selectable Tasks without management controls or duplicated details', () => {
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
   const section=html.slice(html.indexOf('<section class="card task-monitor">'),html.indexOf('</section>',html.indexOf('<section class="card task-monitor">')));
-  assert.ok(section.includes('<h2>Task Monitor</h2>'));
+  assert.ok(section.includes('<h2 data-i18n="results.taskMonitor">Task Monitor</h2>'));
   assert.ok(section.includes('id="running-tasks"'));
   for(const id of ['stop','manage-tasks','monitor-task-info','monitor-task-status','input-limits','data-notice'])assert.ok(!section.includes(`id="${id}"`));
 });
@@ -3541,7 +3543,7 @@ test('Reopening a completed execution at its base URL clears stale expanded sect
   const {context}=workspace([],undefined,undefined,undefined,navigation);
   await new Promise(resolve=>setImmediate(resolve));enableCleanRoutes(context,navigation);
   navigation.pathname='/runs/same';
-  vm.runInContext("expandedResultDetails.set('same:2',new Set(['input']));handleLoadResultSettings=async()=>{};handleRefreshResults=async()=>{};handleLoadTasks=async()=>{}",context);
+  vm.runInContext("expandedResultDetails.set('same:2',new Map([['input',true]]));handleLoadResultSettings=async()=>{};handleRefreshResults=async()=>{};handleLoadTasks=async()=>{}",context);
   await vm.runInContext("handlePagedProcessing({jobId:'same',state:'completed',settings:{mode:'batch',taskName:'Same'}})",context);
   assert.equal(vm.runInContext('expandedResultDetails.size',context),0);
 });
@@ -4498,7 +4500,7 @@ test('Result scroll buttons use the results pane on desktop and section alignmen
   assert.equal(nodes.get('result-scroll-controls').hidden,true);
 });
 
-test('Configurations show override sources and save only explicitly enabled fields',async()=>{
+test('Configurations allow direct edits and save only selected overrides',async()=>{
   const {nodes,context}=workspace([]);let saved,reloaded=0;const calls=[];
   const fields=[
     {key:'DECISION_ENGINE',label:'Decision Engine',group:'Engine',options:['laya','jev'],value:'laya',fallback:'laya',source:'Default',help:'No automatic fallback.',reference:'Decision engine: laya or jev.'},
@@ -4513,8 +4515,9 @@ test('Configurations show override sources and save only explicitly enabled fiel
   };
   await vm.runInContext('handleLoadRuntimeConfiguration()',context);
   assert.equal(nodes.get('save-results-settings').disabled,false);
-  assert.equal(vm.runInContext("runtimeControls.get('DECISION_ENGINE').input.disabled",context),true);
-  vm.runInContext("runtimeControls.get('LAYA_API_URL').checkbox.checked=true;runtimeControls.get('LAYA_API_URL').checkbox.onchange();runtimeControls.get('LAYA_API_URL').input.value='http://localhost:9000/v1/systemone'",context);
+  assert.ok(vm.runInContext("[...runtimeControls.values()].every(c=>!c.input.disabled && !c.checkbox.checked)",context));
+  vm.runInContext("runtimeControls.get('LAYA_API_URL').input.value='http://localhost:9000/v1/systemone';runtimeControls.get('LAYA_API_URL').input.oninput()",context);
+  assert.equal(vm.runInContext("runtimeControls.get('LAYA_API_URL').checkbox.checked",context),true);
   nodes.get('results-per-page').value='50';
   await nodes.get('results-settings-form').onsubmit({preventDefault(){}});
   assert.deepEqual(saved,{resultsPerPage:50,runtimeOverrides:{LAYA_API_URL:'http://localhost:9000/v1/systemone'}});
@@ -4653,7 +4656,7 @@ test('Show Decisions closes outside and on Escape while inside clicks preserve t
   assert.equal(menu.open,false);assert.equal(context.focused,true);
   const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
   const types=html.match(/<select id="result-filter-type"[^]*?<\/select>/)[0];
-  assert.match(types,/<select[^>]*>\s*<option value="log-search">Search Text/);
+  assert.match(types,/<select[^>]*>\s*<option value="log-search" data-i18n="results.searchText">Search Text/);
   assert.equal(nodes.get('result-filter-type').value,'log-search');
 });
 
@@ -5022,25 +5025,74 @@ for(const format of ['text','jsonl'])test(`${format} Input has a consistent disc
   const input=()=>nodes.get('results').children[0].children.find(node=>node.className==='original-input');
   for(const row of nodes.get('results').children){
     const section=row.children.find(node=>node.className==='original-input');
-    assert.equal(section.tagName,'details');assert.equal(section.children[0].textContent,'Input');assert.equal(section.open,format==='text');
+    assert.equal(section.tagName,'details');assert.equal(section.children[0].textContent,'Input');assert.equal(section.open,false);
   }
-  input().open=format!=='text';input().ontoggle();
-  vm.runInContext('render()',context);assert.equal(input().open,format!=='text');
-  input().open=format==='text';input().ontoggle();
-  vm.runInContext('render()',context);assert.equal(input().open,format==='text');
+  input().open=true;input().ontoggle();
+  vm.runInContext('render()',context);assert.equal(input().open,true);
+  input().open=false;input().ontoggle();
+  vm.runInContext('render()',context);assert.equal(input().open,false);
 });
 
-test('Default-expanded TEXT Input does not rewrite URLs and preserves manual collapse across paged object replacements',async()=>{
+test('Default-collapsed TEXT Input does not rewrite URLs and preserves manual collapse across paged object replacements',async()=>{
   const navigation={pathname:'/',search:'',hash:''};const {context,nodes}=workspace([result(0,false)],undefined,undefined,undefined,navigation);
   await runTask(nodes);const writes=enableCleanRoutes(context,navigation);navigation.pathname='/runs/scope';
   vm.runInContext("activeJobId='scope';resultCursors.set(results[0],1);render()",context);
   const input=()=>nodes.get('results').children[0].children.find(node=>node.className==='original-input');
-  assert.equal(input().open,true);input().ontoggle();assert.equal(writes.length,0);
+  assert.equal(input().open,false);input().ontoggle();assert.equal(writes.length,0);
+  input().open=true;input().ontoggle();
   input().open=false;input().ontoggle();
   vm.runInContext('results=results.map(item=>({...item}));resultCursors.set(results[0],1);render()',context);
   assert.equal(input().open,false);
   input().open=true;input().ontoggle();assert.match(navigation.search,/detail=input/);
   vm.runInContext('render()',context);assert.equal(input().open,true);
+});
+
+test('Browser disclosure defaults apply independently and manual choices win on redraw',async()=>{
+  const data=new Map();
+  const storage={getItem:key=>data.get(key) ?? null,setItem:(key,value)=>data.set(key,value)};
+  const event=result(0);event.result.source='file.log';
+  const {nodes,context}=workspace([event],undefined,storage);
+  await runTask(nodes);
+  const options=nodes.get('disclosure-options').children.map(label=>label.children[0]);
+  assert.deepEqual(options.map(box=>box.value),['input','metadata','response','review']);
+  const sections=()=>nodes.get('results').children[0].children.filter(el=>el.className==='original-input'||el.className?.includes('result-disclosure'));
+  assert.deepEqual(sections().map(el=>el.open),[false,false,false,false]);
+  for(const box of options){
+    box.checked=true;
+    nodes.get('results-settings-form').oninput({target:box});
+    box.onchange();
+  }
+  assert.equal(vm.runInContext('configurationDirty',context),false);
+  assert.deepEqual(sections().map(el=>el.open),[true,true,true,true]);
+  for(const el of sections()){el.open=false;el.ontoggle();}
+  vm.runInContext('render()',context);
+  assert.deepEqual(sections().map(el=>el.open),[false,false,false,false]);
+  options[2].checked=false;options[2].onchange();
+  const restored=workspace([event],undefined,storage);
+  await runTask(restored.nodes);
+  assert.deepEqual(restored.nodes.get('disclosure-options').children.map(label=>label.children[0].checked),[true,true,false,true]);
+});
+
+test('Invalid or blocked browser storage leaves disclosure defaults unchanged',()=>{
+  const {nodes}=workspace([],undefined,{getItem:()=>'{',setItem(){throw Error('Blocked');}});
+  const box=nodes.get('disclosure-options').children[0].children[0];
+  assert.equal(box.checked,false);
+  box.checked=true;box.onchange();
+  assert.equal(box.checked,false);
+  assert.match(nodes.get('disclosure-message').textContent,/Cannot save/);
+});
+
+test('Input boxes preserve event boundaries and actual chunk counts',async()=>{
+  const event=result(0);
+  Object.assign(event.result,{input:'a\nb\nc',eventCount:2,chunkEvents:100,eventLineCounts:[2,1]});
+  const {context,nodes}=workspace([event]);await runTask(nodes);
+  const section=nodes.get('results').children[0].children.find(node=>node.className==='original-input');
+  assert.deepEqual(section.children.map(node=>node.textContent),['Input (2)','a\nb','c']);
+  for(const [item,expected] of [
+    [{input:'a\nb',eventCount:2},['a','b']],
+    [{input:'a\nb\nc',eventCount:2},['a\nb\nc']],
+    [{input:'a\nb',eventCount:1,inputFormat:'jsonl'},['a\nb']],
+  ])assert.deepEqual(Array.from(vm.runInContext('inputEvents('+JSON.stringify(item)+')',context)),expected);
 });
 
 test('Overview applies combined filters while metrics remain whole-run and decisions stay available for zero matches',async()=>{

@@ -104,6 +104,7 @@ async def test_chunks_count_multiline_events_separately_from_lines() -> None:
         )
     ]
     assert len(rows) == 1
+    assert rows[0]["eventLineCounts"] == [3, 2]
     assert rows[0]["eventCount"] == 2
     assert rows[0]["chunkEvents"] == 2
     assert rows[0]["lineCount"] == 5
