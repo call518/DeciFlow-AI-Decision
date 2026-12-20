@@ -176,7 +176,7 @@ function renderDecisionReview(result,jsonView,jsonText,review) {
   const container=element('div','','decision-reviews');
   const definitions=resultDecisionDefinitions(result);
   const status=element('span','','caption');
-  const agree=element('button','Agree With All','quiet');agree.type='button';
+  const agree=element('button','Agree With All','review-agree');agree.type='button';
   const inputs=new Map();
   function update(){
     const state=humanReview(result);
@@ -222,7 +222,9 @@ function renderDecisionReview(result,jsonView,jsonText,review) {
     };
     label.append(input);container.append(label);
   }
-  review.append(element('summary','Review'),container,status,agree);
+  const actions=element('div','','review-actions');
+  actions.append(status,agree);
+  review.append(element('summary','Review'),container,actions);
   update();
 }
 

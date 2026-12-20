@@ -785,9 +785,10 @@ footer {
   margin-top: 10px
 }
 
+.result-json summary { cursor: pointer; }
+.review-agree,
 .result-json summary {
   width: fit-content;
-  cursor: pointer;
   color: #38634e;
   font-size: 11px;
   line-height: 1.2;
@@ -797,10 +798,12 @@ footer {
   background: #f1f6f2
 }
 
+.review-agree:hover:not(:disabled),
 .result-json summary:hover {
   background: #e5efe8
 }
 
+.review-agree:focus-visible,
 .result-json summary:focus-visible {
   outline: 2px solid #79ad90;
   outline-offset: 3px
@@ -1126,6 +1129,7 @@ footer {
   border-color: #ab86d2
 }
 
+.review-agree,
 .result-json summary {
   background: #e5f2e9;
   border-color: #a3c9b0;
@@ -1133,6 +1137,7 @@ footer {
   font-weight: 600
 }
 
+.review-agree:hover:not(:disabled),
 .result-json summary:hover {
   background: #d2e9da;
   border-color: #79ad90
@@ -1645,6 +1650,9 @@ button.danger:hover:not(:disabled) { background: #9c3028; border-color: #9c3028;
 .decision-distribution { font-size: 12px; overflow-wrap: anywhere; }
 .decision-reviews { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); margin-top: 10px; }
 .decision-reviews > label { min-width: 0; }
+.review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.review-actions .caption { overflow-wrap: anywhere; }
+.review-agree { white-space: nowrap; }
 .decision-reviews .correction { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 @media (max-width: 600px) { .decision-option { grid-template-columns: minmax(0, 1fr); } }
 

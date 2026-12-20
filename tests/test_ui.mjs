@@ -5438,7 +5438,14 @@ test('Task preview sends only the confirmed sample to the decision test',async()
 test('Human review agreement preserves AI flags and only corrections count as changes',async()=>{
   const {context,nodes}=workspace([assessmentFixture()]);await runTask(nodes);
   const review=nodes.get('results').children[0].children.at(-2);
-  await review.children.at(-1).onclick();
+  const actions=review.children.at(-1);
+  assert.equal(actions.className,'review-actions');
+  const [status,agree]=actions.children;
+  assert.equal(status.textContent,'Pending');
+  assert.equal(agree.className,'review-agree');
+  await agree.onclick();
+  assert.equal(status.textContent,'Agreed');
+  assert.equal(agree.disabled,true);
   assert.equal(vm.runInContext('humanReview(results[0])',context),'agreed');
   assert.equal(vm.runInContext('hasReviewerChange(results[0])',context),false);
   const filter=nodes.get('human-filter');filter.value='pending';filter.onchange();
