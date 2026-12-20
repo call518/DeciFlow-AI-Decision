@@ -22,6 +22,7 @@ import httpx
 from cryptography import x509
 from dotenv.parser import parse_stream
 
+from deciflow.ai_provider import DEFAULTS as AI_DEFAULTS
 from deciflow.cli import GUIDE, check_storage_directory, storage_directories
 from deciflow.config import Engine, get_engine, load_startup_settings
 from deciflow.config_store import get_data_directory, get_database_path
@@ -42,6 +43,7 @@ def list_configuration(directory: Path) -> None:
         effective = effective_values(overrides)
         defaults = {
             **{key: str(field[2]) for key, field in FIELDS.items()},
+            **AI_DEFAULTS,
             "PORT": "4000",
             "DECIFLOW_BIND_HOST": "0.0.0.0",
             "DECIFLOW_HOST": socket.gethostname(),
@@ -62,9 +64,9 @@ def list_configuration(directory: Path) -> None:
         for key, default in defaults.items():
             source = (
                 "UI Override"
-                if key in overrides and key in FIELDS
+                if key in overrides and (key in FIELDS or key in AI_DEFAULTS)
                 else "Environment"
-                if key in os.environ
+                if key not in AI_DEFAULTS and key in os.environ
                 else "Default"
             )
             value = effective.get(key, os.getenv(key, default))

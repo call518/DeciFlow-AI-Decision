@@ -142,7 +142,12 @@ async def test_web_batch_preview_and_api(cluster: dict) -> None:
     assert {row["input"] for row in rows} == {"first", "second", "상담"}
     assert all(row["sourceType"] == "webhdfs" and not row.get("error") for row in rows)
     assert (
-        len(await preview_samples({"sourceId": source["id"], "sampleCount": 10})) == 3
+        len(
+            (await preview_samples({"sourceId": source["id"], "sampleCount": 10}))[
+                "samples"
+            ]
+        )
+        == 3
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=server.app), base_url="http://localhost"

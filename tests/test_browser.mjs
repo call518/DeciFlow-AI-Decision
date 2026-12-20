@@ -28,17 +28,34 @@ const failed = { ...result, input:result.input+'\nframe\nnext', eventCount:2, ev
 let polls = 0;
 const analysisRequests = [];
 let settingsWrites = 0;
+const probes=[];
+let pendingStatus;
+const generationRequests=[];
+const defaults=Object.fromEntries(['CRITERIA','ANALYSIS'].flatMap(feature=>Object.entries({
+  PROVIDER:'OpenAI',OPENAI_MODEL:'test-model',OLLAMA_MODEL:'',OLLAMA_ENDPOINT:'http://127.0.0.1:11434',TIMEOUT:'600'
+}).map(([key,value])=>[feature+'_'+key,value])));
 const api = {
   status: { host: { hostname: 'Test', os: 'Linux', addresses: ['127.0.0.1'] }, engine: 'laya', model: 'english', configured: true, profiles: { [profile.id]: profile.label } },
   'reset/status': {dataDirectory: '/test'},
-  configuration: { fields: [{key:'DECISION_ENGINE', group:'Engine', label:'Decision Engine', value:'laya', fallback:'laya', options:['laya','jev'], source:'Default'},
+  configuration: { ai:{...defaults},openaiEndpoint:'https://api.openai.com/v1',
+    ollamaEndpoints:['http://127.0.0.1:11434','http://host.docker.internal:11434'],fields: [{key:'DECISION_ENGINE', group:'Engine', label:'Decision Engine', value:'laya', fallback:'laya', options:['laya','jev'], source:'Default'},
     {key:'LAYA_CONCURRENCY', group:'Laya', label:'Concurrent Requests', value:'4', fallback:'4', source:'Default'}], overrides:{}, credentials:{}, environment:[] },
   'engine-health': { engine: 'laya', connection: 'connected' },
   actions: { actions: [] }, sources: { sources: [source] }, criteria: { profiles: { [profile.id]: profile } },
   'ssh-hosts': { hosts: [] }, 'ssh-keys': { keys: [] }, settings: { resultsPerPage: 30 },
 };
 function respond(path, query, body) {
+  if(path==='criteria/samples')return {files:[source.path,'/second.log'],sampleFiles:Array.from({length:100},(_,i)=>i%2),samples:Array.from({length:100},(_,i)=>'sample-'+i)};
+  if(path==='criteria/generate'){
+    generationRequests.push(body);
+    return {profile:{...profile,label:'Generated profile'},analysisPurpose:'Review inputs'};
+  }
+  if(path==='ai/probe'){
+    probes.push(body);
+    return {models:['local-test:4b','long-name-'.repeat(20)]};
+  }
   if (path === 'configuration' && body.runtimeOverrides) {
+    for(const key of Object.keys(defaults))api.configuration.ai[key]=body.runtimeOverrides[key];
     api.configuration.overrides = body.runtimeOverrides;
     for (const field of api.configuration.fields) {
       field.value = body.runtimeOverrides[field.key] ?? field.fallback;
@@ -82,11 +99,12 @@ async function serve(req, res) {
     if (req.method === 'PUT') settingsWrites++;
     let data = '';
     for await (const chunk of req) data += chunk;
+    if(pathname==='/api/status' && pendingStatus)await pendingStatus;
     const response = respond(pathname.slice(5), searchParams, JSON.parse(data || '{}'));
     res.writeHead(response ? 200 : 404, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(response ?? { error: 'Unexpected API ' + pathname }));
   }
-  const path = ['/', '/settings/configuration'].includes(pathname) ? '/index.html' : pathname;
+  const path = ['/', '/settings/configuration','/criteria/new'].includes(pathname) ? '/index.html' : pathname;
   if (path === '/logo.png' || path === '/images/GitHub-Logo.png') {
     res.setHeader('Content-Type', 'image/png');
     return res.end(await readFile(path === '/logo.png' ? 'images/DeciFlow-Logo.png' : path.slice(1)));
@@ -342,14 +360,57 @@ async function exercise(command, origin, language) {
     assert.equal(settingsWrites, 0);
     await click(toggle);
     assert.equal(await evaluate('document.querySelector("#runtime-configuration select").value'), 'laya');
+    assert.equal(probes.length,0);
+    const choose=async(id,value)=>evaluate(`(() => {
+      const field=document.getElementById('${id}');
+      field.value='${value}';
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+    await choose('ai-CRITERIA-provider','Ollama');
+    await choose('ai-CRITERIA-endpoint','http://host.docker.internal:11434');
+    await check('document.querySelector("#ai-CRITERIA-ollama").offsetWidth && !document.querySelector("#ai-CRITERIA-openai").offsetWidth');
+    await click('.ai-probe button');
+    await check('document.querySelector("#ai-CRITERIA-ollama").options.length===3');
+    await choose('ai-CRITERIA-ollama','local-test:4b');
+    assert.deepEqual(probes,[{provider:'Ollama',endpoint:'http://host.docker.internal:11434'}]);
+    await resize(360);
+    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    await resize(1440);
     await evaluate('window.beforeSettingsSave = true');
     await click(number);
     await evaluate('document.querySelector("#runtime-configuration input[type=text]").select()');
     await command('Input.insertText', {text:'8'});
     await click('#save-results-settings');
     await until(() => settingsWrites === 1, 'configuration write');
-    assert.deepEqual(api.configuration.overrides, {LAYA_CONCURRENCY:'8'});
+    assert.deepEqual(api.configuration.overrides, {...defaults,CRITERIA_PROVIDER:'Ollama',
+      CRITERIA_OLLAMA_MODEL:'local-test:4b',CRITERIA_OLLAMA_ENDPOINT:'http://host.docker.internal:11434',LAYA_CONCURRENCY:'8'});
+    await check('!window.beforeSettingsSave && document.querySelector("#ai-CRITERIA-ollama")?.value==="local-test:4b"');
     await check('!window.beforeSettingsSave && document.querySelector("#runtime-configuration input[type=text]")?.value === "8"');
+    api.status.authoring={provider:'Ollama',available:true,model:'local-test:4b',endpoint:'http://host.docker.internal:11434',timeout:600};
+    let releaseStatus;
+    pendingStatus=new Promise(resolve=>{releaseStatus=resolve;});
+    await command('Page.navigate',{url:origin+'/criteria/new'});
+    await click('.criteria-generator summary');
+    await check('document.querySelector(".criteria-generator select")?.options.length===2');
+    await evaluate('document.querySelector(".criteria-generator select").selectedIndex=1');
+    await evaluate(`document.querySelector('.criteria-generator input[aria-label="Sample Count"]').value="100"`);
+    await click('.criteria-generator button','Preview Source Samples');
+    await check('document.querySelectorAll(".criteria-sample-list .result-source-path").length===10');
+    for(const width of [1440,360]){
+      await resize(width);
+      assert.ok(await evaluate('Array.from(document.querySelectorAll(".criteria-file-counts,.criteria-sample-list,.criteria-samples .result-source")).every(el=>el.offsetWidth && el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth)'));
+    }
+    await check('document.querySelector(".criteria-generator button.primary").disabled');
+    releaseStatus();
+    await check('!document.querySelector(".criteria-generator button.primary").disabled');
+    await click('.criteria-sample-list button');
+    await check('document.querySelector(".criteria-file-counts strong").textContent==="Samples: 49"');
+    await click('.criteria-generator button.primary');
+    await check('document.querySelector(".profile-settings input")?.value==="Generated profile"');
+    assert.equal(generationRequests.length,1);
+    assert.equal(generationRequests[0].samples.length,99);
+    assert.deepEqual(generationRequests[0].destination,api.status.authoring);
   }
 }
 

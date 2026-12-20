@@ -118,6 +118,7 @@ function workspace(events, status, storage = { getItem: () => null, setItem() {}
   context.document.getElementById('processing-filter').value = 'all';
   const source = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   vm.runInContext(source.replace(/^import .*;\n/gm, ''), context);
+  if(!status)vm.runInContext("authoringConfiguration={provider:'Ollama',model:'test',available:true}",context);
   vm.runInContext("sourcesLoaded = true; registeredTasks=[{id:'test-task',name:'Test Task',mode:'batch',sources:[],timezone:'UTC',cron:'',enabled:true}];selectedTaskId='test-task';renderTaskMonitor()", context);
   workspaceContexts.set(nodes, context);
   return { nodes, context, requests, listeners };
@@ -3814,6 +3815,35 @@ test('Result filter type switches controls without changing filters or making re
   assert.deepEqual(logs(nodes),['log-1','log-0']);
 });
 
+for(const revising of [false,true])test(`${revising?'Edit':'Create'} Criteria activates after delayed status without losing sample edits`,async()=>{
+  let release;
+  const {context,nodes}=workspace([],new Promise(resolve=>{release=resolve;}),undefined,{[sampleProfileIds.general]:readProfileTemplate('general')});
+  await nodes.get('nav-criteria').onclick();
+  vm.runInContext(`handleEditCriteria(${revising?'sampleProfileIds.general':"''"})`,context);
+  const walk=node=>[node,...(node.children || []).flatMap(child=>typeof child==='object'?walk(child):[])];
+  const panel=walk(nodes.get('criteria-editor')).find(node=>node.className?.includes('criteria-generator'));
+  const button=text=>walk(panel).find(node=>node.textContent===text && node.onclick);
+  panel.open=true;await panel.ontoggle();
+  let submitted;
+  context.fetch=async(path,options)=>{
+    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({files:['a','b'],sampleFiles:[0,1],samples:['one','two']})};
+    submitted=JSON.parse(options.body);
+    return {ok:false,json:async()=>({error:'test'})};
+  };
+  await button('Preview Source Samples').onclick();
+  walk(panel).find(node=>node.attributes?.['aria-label']==='Sample 1').value='edited';
+  const generate=button('Generate Criteria');
+  assert.equal(generate.disabled,true);
+  const authoring={provider:'Ollama',model:'late-model',available:true,endpoint:'http://localhost:11434'};
+  release({host:{hostname:'host',addresses:[],os:'Linux'},engine:'laya',configured:true,model:'test',authoring});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(generate.disabled,false);
+  assert.ok(walk(panel).some(node=>node.textContent?.includes('late-model')));
+  await generate.onclick();
+  assert.deepEqual(submitted.destination,authoring);
+  assert.deepEqual(submitted.samples,['edited','two']);
+});
+
 test('AI Criteria preserves generated decisions through save without legacy visibility flags', async()=>{
   const general=readProfileTemplate('general');
   const generated=readProfileTemplate('consultation');
@@ -3826,7 +3856,7 @@ test('AI Criteria preserves generated decisions through save without legacy visi
   const details=walk(nodes.get('criteria-editor')).find(node=>node.className?.includes('criteria-generator'));
   const fetch=context.fetch;let submitted;
   context.fetch=async(path,options)=>{
-    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({samples:['Private sample','Other sample']})};
+    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({files:['/a.log'],sampleFiles:[0,0],samples:['Private sample','Other sample']})};
     if(path==='/api/criteria/generate'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({profile:generated,analysisPurpose:'Evaluate status and urgency'})};}
     return fetch(path,options);
   };
@@ -3860,7 +3890,7 @@ test('AI Criteria preserves generated decisions through save without legacy visi
   findLabel('Analysis Purpose Mode').value='manual';findLabel('Analysis Purpose Mode').onchange();
   findLabel('Analysis Purpose').value='Evaluate status and urgency';
   await button('Generate Criteria').onclick();
-  assert.deepEqual(submitted,{purposeMode:'manual',purpose:'Evaluate status and urgency',samples:['Redacted sample','Other sample']});
+  assert.deepEqual(submitted,{destination:{provider:'Ollama',model:'test',available:true},purposeMode:'manual',purpose:'Evaluate status and urgency',samples:['Redacted sample','Other sample']});
   const visibleProfile=structuredClone(generated);
   for(const question of Object.values(visibleProfile.questions))delete question.summary;
   assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(readDecisionProfile())',context)),visibleProfile);
@@ -3878,7 +3908,7 @@ test('Failed AI generation preserves the draft and edited samples',async()=>{
   const walk=node=>[node,...(node.children || []).flatMap(child=>typeof child==='object'?walk(child):[])];
   const details=walk(nodes.get('criteria-editor')).find(node=>node.className?.includes('criteria-generator'));
   const original=context.fetch;
-  context.fetch=async(path,options)=>path==='/api/criteria/generate'?{ok:false,json:async()=>({error:'Generation failed.'})}:path==='/api/criteria/samples'?{ok:true,json:async()=>({samples:['sample']})}:original(path,options);
+  context.fetch=async(path,options)=>path==='/api/criteria/generate'?{ok:false,json:async()=>({error:'Generation failed.'})}:path==='/api/criteria/samples'?{ok:true,json:async()=>({files:['/a.log'],sampleFiles:[0],samples:['sample']})}:original(path,options);
   details.open=true;await details.ontoggle();
   await walk(details).find(node=>node.textContent==='Preview Source Samples').onclick();
   const input=walk(details).find(node=>node.attributes?.['aria-label']==='Sample 1');input.value='Edited sample';
@@ -3932,7 +3962,7 @@ test('Analysis purpose defaults to automatic and preserves manual input when swi
   mode.value='automatic';mode.onchange();assert.equal(purpose.value,'My objective');assert.equal(purpose.disabled,true);
   let submitted;const original=context.fetch;
   context.fetch=async(path,options)=>{
-    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({samples:['A consultation']})};
+    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({files:['/a.log'],sampleFiles:[0],samples:['A consultation']})};
     if(path==='/api/criteria/generate'){submitted=JSON.parse(options.body);return {ok:true,json:async()=>({profile:generated,analysisPurpose:'Suggested follow-up analysis'})};}
     return original(path,options);
   };
@@ -4975,21 +5005,26 @@ for(const revising of [false,true])test(`${revising?'Revision':'Generation'} sam
   const button=text=>walk(generator).find(node=>node.textContent===text && node.onclick);
   let previews=0,submitted;const original=context.fetch;
   context.fetch=async(path,options)=>{
-    if(path==='/api/criteria/samples'){previews++;return {ok:true,json:async()=>({samples:Array.from({length:21},(_,i)=>`sample-${i+1}`)})};}
+    if(path==='/api/criteria/samples'){previews++;return {ok:true,json:async()=>({files:['/a.log','/b.log'],sampleFiles:Array.from({length:21},(_,i)=>i%2),samples:Array.from({length:21},(_,i)=>`sample-${i+1}`)})};}
     if(path==='/api/criteria/generate'){submitted=JSON.parse(options.body);return {ok:false,json:async()=>({error:'Test response'})};}
     return original(path,options);
   };
   generator.open=true;await generator.ontoggle();await button('Preview Source Samples').onclick();
   const list=walk(generator).find(node=>node.className==='criteria-sample-list');
   assert.equal(list.children.length,10);assert.equal(find('Previous Samples').disabled,true);
+  const counts=()=>walk(generator).find(node=>node.className==='criteria-file-counts caption').children.map(row=>row.children[0].textContent);
+  assert.deepEqual(counts(),['Samples: 11','Samples: 10']);
+  assert.equal(walk(list).filter(node=>node.className==='result-source-path')[1].textContent,'/b.log');
   find('Sample 1').value='edited-first';find('Next Samples').onclick();
   assert.equal(list.children.length,10);assert.equal(find('Sample 1'),undefined);find('Sample 11').value='edited-eleventh';
   find('Next Samples').onclick();assert.equal(list.children.length,1);assert.equal(find('Next Samples').disabled,true);
   button('Remove Sample').onclick();assert.equal(list.children.length,10);assert.equal(find('Next Samples').disabled,true);
+  assert.deepEqual(counts(),['Samples: 10','Samples: 10']);
   assert.ok(find('Sample 11'));assert.equal(find('Sample 11').value,'edited-eleventh');
   find('Previous Samples').onclick();assert.equal(find('Sample 1').value,'edited-first');assert.equal(previews,1);
   if(revising){find('Additional Instructions').value='Keep the decisions';}
   await button('Generate Criteria').onclick();
+  assert.ok(!JSON.stringify(submitted).includes('/a.log'));
   assert.equal(submitted.samples.length,20);assert.equal(submitted.samples[0],'edited-first');assert.equal(submitted.samples[10],'edited-eleventh');
   assert.equal(submitted.samples.includes('sample-21'),false);
   find('Sample Count').value='12';find('Sample Count').oninput();
@@ -5007,7 +5042,7 @@ for(const revising of [false,true])test(`${revising?'Edit':'Create'} shares auto
   assert.equal(mode.value,'automatic');assert.notEqual(mode.parentElement.hidden,true);assert.equal(purpose.parentElement.hidden,true);
   let submitted;const original=context.fetch;
   context.fetch=async(path,options)=>{
-    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({samples:['Sample input']})};
+    if(path==='/api/criteria/samples')return {ok:true,json:async()=>({files:['/a.log'],sampleFiles:[0],samples:['Sample input']})};
     if(path==='/api/criteria/generate'){submitted=JSON.parse(options.body);return {ok:false,json:async()=>({error:'Mock response'})};}
     return original(path,options);
   };
@@ -5375,10 +5410,12 @@ test('AI Analysis requires backend availability and a saved completed result, th
     assert.equal(button.textContent,'AI Analysis');assert.equal(button.disabled,!available);
     if(available){
       let opened;context.open=(...args)=>{opened=args;};button.onclick();
-      assert.deepEqual(opened.slice(0,2),['/analysis.html?run=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&result=12','_blank']);
+      const [path,hash]=opened[0].split('#');
+      assert.deepEqual([path,opened[1]],['/analysis.html?run=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&result=12','_blank']);
+      assert.equal(JSON.parse(decodeURIComponent(hash)).model,'analysis-model');
       for(const feature of ['popup=yes','width=1040','height=820','resizable=yes','scrollbars=yes','noopener'])assert.ok(opened[2].split(',').includes(feature));
       assert.match(button.title,/API charges apply/);
-    }else assert.match(button.title,/OPENAI_API_KEY and OPENAI_ANALYSIS_MODEL/);
+    }else assert.match(button.title,/AI Assistance/);
   }
   vm.runInContext("item.error='failed'",context);assert.equal(vm.runInContext('renderAnalysisButton(item).disabled',context),true);
 });

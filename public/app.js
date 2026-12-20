@@ -410,6 +410,7 @@ async function copyText(text) {
   }
 }
 let results = [];
+let authoringConfiguration;
 let analysisConfiguration = {available:false,model:''};
 let pagedView = null;
 let resultsPerPage = 30;
@@ -527,6 +528,11 @@ function renderTokenWarning(result) {
   warning.setAttribute('role','note');
   warning.setAttribute('aria-label',title);
   warning.append(element('strong',title),element('p',text));return warning;
+}
+function sourceBox(path){
+  const source=element('p','','caption result-source');
+  source.append(element('span',t('results.source'),'result-source-label'),element('span',path,'result-source-path'));
+  return source;
 }
 function element(tag, text, className = '') {
   const node = document.createElement(tag);
@@ -1829,19 +1835,23 @@ function renderCriteriaGenerator(criteriaId = null) {
   const details=element('details','','criteria-section criteria-generator');
   details.append(element('summary',t('criteria.generateWithAI')));
   const panel=element('fieldset','','action-registration');details.append(panel);
-  panel.append(element('p',revising?t('criteria.sendTheCurrentEditorDraftToOpenAI'):t('criteria.previewAndEditTheSamplesBeforeSending'),'criteria-help'));
+  let destination=authoringConfiguration;
+  const notice=element('p',t('common.loading'),'criteria-help');
+  panel.append(notice);
+  panel.append(element('p',revising?t('criteria.reviseDraft'):t('criteria.previewAndEditTheSamplesBeforeSending'),'criteria-help'));
   const source=element('select','');source.setAttribute('aria-label',t('criteria.sampleSource'));
   const host=element('select','');host.setAttribute('aria-label',t('criteria.sampleSSHHost'));
   const count=element('input','');count.type='number';count.min='1';count.value='1';count.setAttribute('aria-label',t('criteria.eventsPerSample'));
   const sampleCount=element('input','');sampleCount.type='number';sampleCount.min='1';sampleCount.step='1';sampleCount.value='10';sampleCount.setAttribute('aria-label',t('criteria.sampleCount'));
   const purpose=element('textarea','');purpose.rows=3;purpose.maxLength=4000;purpose.setAttribute('aria-label',t('criteria.analysisPurpose'));purpose.placeholder=t('criteria.describeWhatToJudgeWhenToJudge');
   const samples=element('div','','criteria-samples');samples.hidden=true;const sampleInputs=[];
+  const breakdown=element('div','','criteria-file-counts caption');
   const sampleList=element('div','','criteria-sample-list');sampleList.setAttribute('aria-label',t('criteria.sourceSamples'));sampleList.tabIndex=0;
   const samplePager=element('div','','criteria-sample-pagination');
   const previousSamples=element('button',t('common.previous'),'quiet');previousSamples.type='button';previousSamples.setAttribute('aria-label',t('criteria.previousSamples'));
   const nextSamples=element('button',t('common.next'),'quiet');nextSamples.type='button';nextSamples.setAttribute('aria-label',t('criteria.nextSamples'));
   const samplePageInfo=element('span','','caption');samplePageInfo.setAttribute('role','status');
-  samplePager.append(previousSamples,samplePageInfo,nextSamples);samples.append(samplePager,sampleList);
+  samplePager.append(previousSamples,samplePageInfo,nextSamples);samples.append(breakdown,samplePager,sampleList);
   let samplePage=0;
   const renderSamplePage=()=>{
     const pages=Math.max(1,Math.ceil(sampleInputs.length/10));samplePage=Math.min(samplePage,pages-1);
@@ -1862,7 +1872,7 @@ function renderCriteriaGenerator(criteriaId = null) {
   addField(t('criteria.sampleCount'),sampleCount,t('criteria.enterAPositiveWholeNumberDefault10'));
   const sampleHelp=element('p','','criteria-help');sampleHelp.setAttribute('role','status');panel.append(sampleHelp);
   const purposeMode=element('select','');purposeMode.setAttribute('aria-label',t('criteria.analysisPurposeMode'));
-  purposeMode.append(new Option(t('criteria.automaticChatGPT'),'automatic'),new Option(t('common.manual'),'manual'));purposeMode.value='automatic';
+  purposeMode.append(new Option(t('criteria.automaticMode'),'automatic'),new Option(t('common.manual'),'manual'));purposeMode.value='automatic';
   addField(t('criteria.analysisPurposeMode'),purposeMode,t('criteria.automaticInferTheObjectiveFromSamplesOr'));
   const purposeLabel=addField(t('criteria.analysisPurpose'),purpose,t('criteria.describeTheDecisionsThisCriteriaShouldMake'));
   purposeLabel.append(element('span',t('criteria.exampleClassifyFailuresUrgencyAndWhetherOperator'),'criteria-help'));
@@ -1872,8 +1882,16 @@ function renderCriteriaGenerator(criteriaId = null) {
   purposeMode.onchange=updatePurposeMode;updatePurposeMode();
   panel.append(preview,samples,generate,message);
   let initialized=false;let availableSources=[];
-  const updateGenerate=()=>{generate.disabled=(!revising && !sampleInputs.length) || (purposeMode.value==='manual' && !purpose.value.trim());};
+  const updateGenerate=()=>{generate.disabled=!destination?.available || (!revising && !sampleInputs.length) || (purposeMode.value==='manual' && !purpose.value.trim());};
   purpose.oninput=updateGenerate;purposeMode.onchange=()=>{updatePurposeMode();updateGenerate();};updateGenerate();
+  const showDestination=()=>{
+    destination=authoringConfiguration;
+    notice.textContent=destination ? [destination.provider,destination.model,destination.endpoint,
+      !destination.available?t('ai.missingKey'):destination.provider==='OpenAI'?t('ai.charges'):t('ai.local')].join(' · ') : t('errors.changed');
+    updateGenerate();
+  };
+  if(destination)showDestination();
+  else statusReady.then(showDestination,()=>{notice.textContent=t('common.serverConnectionFailed');});
   const resetSamples=()=>{sampleInputs.length=0;samplePage=0;renderSamplePage();updateGenerate();message.textContent='';};
   const updateSource=()=>{
     resetSamples();const selected=availableSources.find(item=>item.id===source.value);
@@ -1907,27 +1925,39 @@ function renderCriteriaGenerator(criteriaId = null) {
     try {
       const response=await fetch('/api/criteria/samples',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sourceId:source.value,hostIds:hostLabel.hidden?[]:[host.value],chunkEvents:Number(count.value),sampleCount:requestedCount})});
       const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
+      const counts=data.files.map(()=>0);
+      for(const file of data.sampleFiles)counts[file]++;
+      const rows=data.files.map((path,file)=>{
+        const row=element('div','');
+        row.append(element('strong',t('criteria.fileSamples',{count:counts[file]})),element('span',path,'result-source-path'));
+        return row;
+      });
+      breakdown.replaceChildren(...rows);
       for(const [index,text] of data.samples.entries()){
+        const file=data.sampleFiles[index];
         const label=element('label',t('criteria.sample', { number: index+1 }));const input=element('textarea','');input.rows=4;input.value=text;input.setAttribute('aria-label',t('criteria.sample', { number: index+1 }));
-        const remove=element('button',t('criteria.removeSample'),'quiet');remove.type='button';remove.onclick=()=>{sampleInputs.splice(sampleInputs.indexOf(input),1);label.remove();renderSamplePage();updateGenerate();};
-        label.append(input,remove);sampleInputs.push(input);
+        const remove=element('button',t('criteria.removeSample'),'quiet');remove.type='button';remove.onclick=()=>{sampleInputs.splice(sampleInputs.indexOf(input),1);label.remove();
+          rows[file].children[0].textContent=t('criteria.fileSamples',{count:--counts[file]});
+          renderSamplePage();updateGenerate();};
+        label.append(sourceBox(data.files[file]),input,remove);sampleInputs.push(input);
       }
       renderSamplePage();updateGenerate();message.textContent=t('criteria.loadedOfUpToRequestedSamplesAll', { loaded: data.samples.length, requested: requestedCount });
-    } catch(error){message.textContent=error.message;}
+    } catch(error){message.textContent=apiError(error.message);}
     finally{panel.disabled=false;}
   };
   generate.onclick=async()=>{
     if(purposeMode.value==='manual' && !purpose.value.trim()){message.textContent=t('criteria.enterAnAnalysisPurpose');return;}
+    if(!destination?.available || destination!==authoringConfiguration){message.textContent=t('errors.changed');return;}
     const draftId=criteriaDraftId, editVersion=criteriaEditVersion;panel.disabled=true;message.textContent=t('criteria.generatingCriteria');
     try {
       const currentProfile=revising?readDecisionProfile():null;
-      const response=await fetch('/api/criteria/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({purposeMode:purposeMode.value,purpose:purposeMode.value==='manual'?purpose.value:'',samples:sampleInputs.map(input=>input.value),...(additional.value.trim()?{additionalInstructions:additional.value.trim()}:{}),...(revising?{currentProfile}:{})})});
+      const response=await fetch('/api/criteria/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({destination,purposeMode:purposeMode.value,purpose:purposeMode.value==='manual'?purpose.value:'',samples:sampleInputs.map(input=>input.value),...(additional.value.trim()?{additionalInstructions:additional.value.trim()}:{}),...(revising?{currentProfile}:{})})});
       const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
       if(criteriaDraftId!==draftId || criteriaEditVersion!==editVersion)return;
       if(revising && JSON.stringify(readDecisionProfile())!==JSON.stringify(currentProfile)){message.textContent=t('criteria.theEditorDraftChangedWhileAIWas');return;}
       handleEditCriteria(criteriaId || '',data.profile,{text:data.analysisPurpose,automatic:purposeMode.value==='automatic'});
       handleMessage('criteria-message',t('criteria.generatedAllCriteriaFieldsReviewTheDraft'));
-    } catch(error){message.textContent=error.message;}
+    } catch(error){message.textContent=apiError(error.message);}
     finally{panel.disabled=false;}
   };
   return details;
@@ -2753,13 +2783,14 @@ function handleOpenAnalysis(run,sequence) {
   const width=Math.min(1040,Math.max(320,availableWidth-64)),height=Math.min(820,Math.max(300,availableHeight-80));
   const left=(globalThis.screen?.availLeft || 0)+Math.round((availableWidth-width)/2);
   const top=(globalThis.screen?.availTop || 0)+Math.round((availableHeight-height)/2);
-  return globalThis.open(`/analysis.html?run=${encodeURIComponent(run)}&result=${sequence}`,'_blank',`popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,noopener`);
+  const destination=encodeURIComponent(JSON.stringify(analysisConfiguration));
+  return globalThis.open(`/analysis.html?run=${encodeURIComponent(run)}&result=${sequence}#${destination}`,'_blank',`popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,noopener`);
 }
 function renderAnalysisButton(result) {
   const button=element('button',t('common.aiAnalysis'),'quiet result-analysis');button.type='button';
   const sequence=resultCursors.get(result),run=activeJobId;
   button.disabled=!analysisConfiguration.available || !run || !sequence || Boolean(result.error) || !result.input?.trim();
-  button.title=!analysisConfiguration.available?t('results.configureOPENAIAPIKEYAndOPENAIANALYSIS'):button.disabled?t('results.availableForSavedCompletedDecisionsWithInput'):t('results.sendThisInputSavedCriteriaAndDecision', { model: analysisConfiguration.model });
+  button.title=!analysisConfiguration.available?t('results.analysisUnavailable'):button.disabled?t('results.availableForSavedCompletedDecisionsWithInput'):[analysisConfiguration.provider,analysisConfiguration.model,analysisConfiguration.endpoint,analysisConfiguration.provider==='Ollama'?t('ai.local'):t('ai.charges')].join(' · ');
   button.setAttribute('aria-label',t('results.aiAnalysisForResult', { number: result.resultNumber }));
   button.onclick=()=>handleOpenAnalysis(run,sequence);
   return button;
@@ -2894,9 +2925,7 @@ function render(updateList = true, incremental = false) {
     if(tokenWarning){row.className+=' token-limited';top.prepend(tokenWarning);}
     row.append(top);
     if(result.source){
-      const source=element('p','','caption result-source');
-      source.append(element('span',t('results.source'),'result-source-label'),element('span',result.source,'result-source-path'));
-      row.append(source);
+      row.append(sourceBox(result.source));
     }
     const original=element('details','','original-input');
     const count=result.eventCount;
@@ -3413,6 +3442,85 @@ function handleConfirmMaintenance(title,description,button,buttonClass='quiet') 
   $('maintenance-approve').textContent=button;$('maintenance-approve').className=buttonClass;
   return new Promise(resolve=>{dialog.onclose=()=>resolve(dialog.returnValue==='approve');dialog.showModal();});
 }
+function renderAISettings(root,data) {
+  const section=element('fieldset','','criteria-section runtime-section');
+  section.append(element('legend',t('settings.assistance')));
+  const settings=data.ai;
+  for(const feature of ['CRITERIA','ANALYSIS']){
+    const fields=element('div','','runtime-fields ai-settings');
+    const name=feature==='CRITERIA'?t('ai.authoring'):t('common.aiAnalysis');
+    fields.append(element('strong',name,'ai-feature'));
+    function field(key,title,tag='select'){
+      const row=element('div','','runtime-field');
+      const label=element('label',title);
+      const input=element(tag,'');
+      input.id='ai-'+feature+'-'+key;
+      input.setAttribute('aria-label',name+' '+title);
+      label.append(input);row.append(label);fields.append(row);
+      return input;
+    }
+    const provider=field('provider',t('ai.provider'));
+    for(const option of ['OpenAI','Ollama'])provider.append(new Option(option,option));
+    const model=field('openai',t('ai.model'),'input');
+    model.type='text';
+    const local=field('ollama',t('ai.model'));
+    const endpoint=field('endpoint',t('ai.endpoint'));
+    const timeout=field('timeout',t('ai.timeout'),'input');
+    timeout.type='number';timeout.min='1';timeout.max='900';timeout.required=true;
+    const check=element('button','','quiet');check.type='button';
+    const message=element('span','','caption');message.setAttribute('role','status');
+    const actions=element('div','','ai-probe');actions.append(check,message);fields.append(actions);
+    const prefix=feature+'_';
+    provider.value=settings[prefix+'PROVIDER'];
+    model.value=settings[prefix+'OPENAI_MODEL'];
+    timeout.value=settings[prefix+'TIMEOUT'];
+    const setModels=names=>{
+      const current=settings[prefix+'OLLAMA_MODEL'];
+      local.replaceChildren(new Option(t('ai.selectModel'),''));
+      for(const value of names)local.append(new Option(value,value));
+      local.value=names.includes(current)?current:'';
+      settings[prefix+'OLLAMA_MODEL']=local.value;
+    };
+    let revision=0;
+    const refresh=()=>{
+      revision++;check.disabled=false;
+      const ollama=provider.value==='Ollama';
+      model.parentElement.parentElement.hidden=ollama;
+      local.parentElement.parentElement.hidden=!ollama;
+      model.required=!ollama;local.required=ollama;
+      endpoint.disabled=!ollama;
+      endpoint.replaceChildren();
+      for(const url of ollama?data.ollamaEndpoints:[data.openaiEndpoint])endpoint.append(new Option(url,url));
+      if(ollama)endpoint.value=settings[prefix+'OLLAMA_ENDPOINT'];
+      check.textContent=ollama?t('ai.refresh'):t('ai.test');
+      message.className='caption';
+      message.textContent=ollama?t('ai.localHelp'):data.credentials.OPENAI_API_KEY?t('ai.keySet'):t('ai.missingKey');
+    };
+    provider.onchange=()=>{settings[prefix+'PROVIDER']=provider.value;refresh();};
+    endpoint.onchange=()=>{settings[prefix+'OLLAMA_ENDPOINT']=endpoint.value;setModels([]);refresh();};
+    model.oninput=()=>{settings[prefix+'OPENAI_MODEL']=model.value;};
+    local.onchange=()=>{settings[prefix+'OLLAMA_MODEL']=local.value;};
+    timeout.oninput=()=>{settings[prefix+'TIMEOUT']=timeout.value;};
+    check.onclick=async()=>{
+      const ticket=++revision;
+      check.disabled=true;message.className='caption';message.textContent=t('common.loading');
+      try{
+        const response=await fetch('/api/ai/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:provider.value,endpoint:endpoint.value})});
+        const result=await readApiJsonResponse(response);
+        if(ticket!==revision)return;
+        if(!response.ok)throw new Error(result.error);
+        const ollama=provider.value==='Ollama';
+        if(ollama)setModels(result.models);
+        message.textContent=ollama?t('ai.models',{total:result.models.length}):t('ai.connected');
+      }catch(error){
+        if(ticket===revision){message.className='error-message';message.textContent=apiError(error.message);}
+      }finally{if(ticket===revision)check.disabled=false;}
+    };
+    setModels([settings[prefix+'OLLAMA_MODEL']].filter(Boolean));
+    refresh();section.append(fields);
+  }
+  root.append(section);
+}
 async function handleLoadRuntimeConfiguration() {
   $('save-results-settings').disabled=true;
   handleMessage('language-message','');
@@ -3424,7 +3532,7 @@ async function handleLoadRuntimeConfiguration() {
     const root=$('runtime-configuration');root.replaceChildren();
     root.append(element('p',t('settings.savedOverridesTakePrecedenceOverEnvAnd'),'caption'));
     for(const group of [...new Set(data.fields.map(field=>field.group))]){
-      const heading=group==='Engine'?t('settings.engine'):group==='AI Assistance'?t('settings.assistance'):group;
+      const heading=group==='Engine'?t('settings.engine'):group;
       const section=element('fieldset','','criteria-section runtime-section');section.append(element('legend',heading));
       const fields=element('div','','runtime-fields');section.append(fields);
       for(const field of data.fields.filter(field=>field.group===group)){
@@ -3460,6 +3568,7 @@ async function handleLoadRuntimeConfiguration() {
       }
       root.append(section);
     }
+    if(data.ai)renderAISettings(root,data);
     const environment=$('environment-settings');environment.replaceChildren();
     const credentials=element('div','');
     for(const [key,configured] of Object.entries(data.credentials)){
@@ -3503,6 +3612,7 @@ $('results-settings-form').onsubmit=async event=>{
   event.preventDefault();$('save-results-settings').disabled=true;
   try{
     const overrides=Object.fromEntries([...runtimeControls].filter(([,control])=>control.checkbox.checked).map(([key,control])=>[key,control.input.value]));
+    if(runtimeConfiguration?.ai)Object.assign(overrides,runtimeConfiguration.ai);
     if(runtimeConfiguration && (overrides.DECISION_ENGINE || runtimeConfiguration.fields.find(field=>field.key==='DECISION_ENGINE').fallback)==='jev' && runtimeConfiguration.fields.find(field=>field.key==='DECISION_ENGINE').value!=='jev'){
       if(!await handleConfirmMaintenance(t('settings.switchToJev'),t('settings.newRunsWillUseThePaidJev'),t('common.saveChanges')))return;
     }
@@ -3700,11 +3810,15 @@ if (document.addEventListener) {
     if (menu?.open && !row.contains(event.target)) menu.open = false;
   });
 }
-fetch('/api/status').then(async response => {
+const statusReady=fetch('/api/status').then(async response => {
   const data = await readApiJsonResponse(response);
   if (!response.ok) throw new Error(data.error);
   return data;
-}).then(async data => {
+}).then(data=>{
+  authoringConfiguration=data.authoring;
+  return data;
+});
+statusReady.then(async data => {
   analysisConfiguration=data.analysis || {available:false,model:''};
   if(results.length)render();
   handleLoadSignedInUser(data.authenticationEnabled);

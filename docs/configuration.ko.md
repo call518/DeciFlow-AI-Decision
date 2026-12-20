@@ -2,7 +2,7 @@
 
 [English](configuration.md) | [한국어](configuration.ko.md) | [문서 안내](README.ko.md) | [README](../README.ko.md)
 
-- DeciFlow 운영 설정은 **Settings → Configurations**에서 수정할 수 있습니다. UI 저장값 → `.env`/프로세스 환경변수 → 코드 기본값 순으로 적용합니다. 값을 수정하면 해당 항목의 **Use UI Override(UI 설정 우선 적용)**가 자동으로 선택됩니다. 해제하면 환경변수 또는 기본값으로 돌아갑니다. **변경 사항 저장**을 눌러 적용하세요.
+- 판정 엔진 설정은 **Settings → Configurations**에서 수정할 수 있습니다. UI 저장값 → `.env`/프로세스 환경변수 → 코드 기본값 순으로 적용합니다. 값을 수정하면 해당 항목의 **Use UI Override(UI 설정 우선 적용)**가 자동으로 선택됩니다. 해제하면 환경변수 또는 기본값으로 돌아갑니다. **변경 사항 저장**을 눌러 적용하세요.
 - 초기 환경은 `.env`에서 준비합니다. Laya 서버 설정은 Laya 호스트에서 관리하며, Compose는 `LAYA_API_KEY`를 DeciFlow와 공유합니다.
 - `COMPOSE_PROFILES`는 `cpu` 또는 `cuda`를 선택하며 빈 값이면 로컬 Laya를 실행하지 않습니다.
 
@@ -59,7 +59,6 @@ docker compose --env-file "$DECIFLOW_ENV_PATH" down
 
 | 환경변수 | 미설정 시 코드 기본값 | 역할 |
 | --- | --- | --- |
-| `OPENAI_ANALYSIS_MODEL` | `gpt-5.6-terra` | 결과 분석 전용 OpenAI Responses 모델. `OPENAI_CRITERIA_MODEL`과 별개이며 이 값과 `OPENAI_API_KEY`가 모두 있어야 AI Analysis 활성화 |
 | `COMPOSE_PROFILES` | 미설정(로컬 Laya 미실행) | Compose 전용. cpu·cuda 중 하나만 선택. .env.example은 cpu 지정 |
 | `OAUTH2_PROXY_ENABLED` | `false` | true: Google 로그인·HTTPS, false: 인증 없는 HTTP 데모. Docker·네이티브 공통 |
 | `OAUTH2_PROXY_MANAGED` | `true` | CLI가 프록시 프로세스를 관리. 별도 Docker 프록시는 false; 호스트 바이너리·HTTPS 포트 점유 검사를 생략하며 인증 UI는 유지 |
@@ -185,18 +184,30 @@ Sources·Tasks·Actions 및 가상환경·사용자 Criteria·결과/이력/리�
 - **설정 → 환경 설정 → 사용자 인터페이스**에서 **입력**, **상세 정보**, **응답**, **검토** 중 기본으로 펼칠 항목을 선택합니다. 초기에는 모두 접혀 있습니다.
 - 선택 즉시 이 브라우저에 저장되며 실시간 결과와 실행 이력에 적용됩니다. 개별 카드에서 바꾼 상태는 같은 실행의 화면 갱신과 페이지 이동 시 유지됩니다. 공유 링크로 열면 링크가 지정한 항목이 펼쳐집니다.
 
+## AI 지원
+
+1. **설정 → 환경 설정 → AI 지원**에서 **판정 기준 생성**과 **AI 분석**의 공급자와 모델을 각각 선택합니다.
+2. **OpenAI**는 DeciFlow의 `.env`에 `OPENAI_API_KEY`를 지정합니다. 키를 변경한 경우 직접 실행은 프로세스를 재시작하고 Compose는 UI 컨테이너를 재생성합니다. 공식 주소는 고정입니다. **연결 테스트**는 모델 목록 접근만 확인합니다. 기본 모델은 `gpt-5.6-terra`이며 계정에서 사용 가능한 모델을 입력하세요. 판정 기준 생성에는 구조화된 출력 지원이 필요합니다. 생성·분석 요청에는 요금이 발생합니다.
+3. **Ollama**는 로컬 채팅 모델을 미리 설치하고 아래 주소를 선택한 뒤 **연결 및 모델 조회**를 눌러 모델을 선택합니다. 키가 필요 없으며 클라우드 모델은 제외합니다. 조회만으로 모델의 생성 품질이나 호환성은 확인되지 않습니다.
+4. 시간 제한(기본 600초, 1~900초)을 정하고 **변경 사항 저장**을 누릅니다. 설정은 서버의 SQLite에 저장되며 다음 요청부터 공유됩니다. 실패해도 다른 공급자로 전환하지 않습니다.
+
+| Ollama 위치 | DeciFlow에서 선택할 주소 |
+|---|---|
+| 같은 호스트에서 직접 실행 | `http://127.0.0.1:11434` 또는 `http://localhost:11434` |
+| DeciFlow는 Compose, Ollama는 호스트 | `http://host.docker.internal:11434` |
+| 같은 Docker 네트워크의 ollama 서비스 | `http://ollama:11434` |
+
+Ollama는 DeciFlow 서버에서 접근할 수 있어야 합니다. Compose는 Ollama를 시작하지 않습니다. 신뢰하는 서버만 사용하세요. 입력이 길면 모델의 컨텍스트 한도를 넘을 수 있으므로 작은 샘플부터 확인하세요.
+
 ## 런타임 설정
 
 - **Configurations → Save Changes**는 페이지 크기와 선택한 런타임 설정을 SQLite에 한 번에 저장합니다.
-- Decision Engine, Laya URL·모델·전체/질문 토큰 예산·동시 요청 수, Jev 모델·요청 바이트 예산·동시 요청 수, OpenAI Criteria 작성 모델을 지원합니다.
+- Decision Engine, Laya URL·모델·전체/질문 토큰 예산·동시 요청 수, Jev 모델·요청 바이트 예산·동시 요청 수를 지원합니다.
 - 각 항목에는 환경변수명, 적용 출처·시점, 간단한 도움말과 `.env.example`의 선택한 언어에 맞는 상세 설명을 제공합니다. 저장 전에 두 엔진의 적용 설정을 검증합니다. Jev 선택에는 `JEV_API_KEY` 설정과 비용 확인이 필요하며 자동 대체 엔진을 사용하지 않습니다.
 - 저장 후 브라우저를 새로 고쳐 반영하며 서버 재시작은 필요 없습니다.
 
 - 새 실행부터 저장값을 사용합니다. 실행 중인 작업은 시작 당시 엔진·모델·URL·예산·동시 요청 수를 유지합니다. 새로 시작한 복구 가능 실행에는 이 비밀값 없는 설정을 저장하여 Configurations가 바뀌어도 원래 설정으로 복구합니다.
 - 스냅샷이 없는 기존 실행은 엔진·모델 변경 시 복구를 중단하는 기존 정책을 유지합니다. 인증정보는 환경변수에서 읽으며 실행 스냅샷에 저장하지 않습니다. AI Criteria 생성도 요청 시작 시 설정을 사용합니다.
-
-`OPENAI_ANALYSIS_MODEL`은 `.env`에서 별도로 관리하며 Environment and Deployment에
-읽기 전용으로 표시합니다. Criteria 모델로 자동 대체하지 않습니다.
 
 - API 키(`LAYA_API_KEY`, `JEV_API_KEY`, `OPENAI_API_KEY`)는 `.env`에 남기고 UI에는 설정 여부만 표시합니다.
 - 포트·데이터/로그 경로·신뢰 출처·Compose 프로필은 배포 환경에서 관리하며 Environment and Deployment에 편집 없이 설명합니다. 원격 Laya의 모델 적재·GPU· 워커·포트·볼륨은 해당 호스트/컨테이너에서 관리합니다.

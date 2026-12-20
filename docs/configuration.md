@@ -2,7 +2,7 @@
 
 [English](configuration.md) | [한국어](configuration.ko.md) | [Documentation](README.md) | [README](../README.md)
 
-- DeciFlow operational settings can be edited in **Settings → Configurations**. Saved UI overrides take precedence over `.env`/process environment values, then code defaults. Editing a field automatically selects **Use UI Override** for that field. Clear it to restore the environment value or default. Click **Save Changes** to apply.
+- Decision engine settings can be edited in **Settings → Configurations**. Saved UI overrides take precedence over `.env`/process environment values, then code defaults. Editing a field automatically selects **Use UI Override** for that field. Clear it to restore the environment value or default. Click **Save Changes** to apply.
 - The initial environment setup remains in `.env`. Laya server settings are managed on the Laya host; Compose shares `LAYA_API_KEY` with DeciFlow. `COMPOSE_PROFILES` selects `cpu` or `cuda`; empty starts no local Laya container.
 
 ## Environment File Locations
@@ -60,7 +60,6 @@ Saved UI overrides retain their precedence. Prefer absolute storage paths.
 
 | Variable | Code default (when unset) | Purpose |
 | --- | --- | --- |
-| `OPENAI_ANALYSIS_MODEL` | `gpt-5.6-terra` | Dedicated OpenAI Responses model for result analysis; independent of `OPENAI_CRITERIA_MODEL`. AI Analysis requires both this value and `OPENAI_API_KEY` |
 | `COMPOSE_PROFILES` | Unset (no local Laya) | Compose only: set cpu or cuda, exactly one; .env.example selects cpu |
 | `OAUTH2_PROXY_ENABLED` | `false` | true: Google sign-in and HTTPS; false: unauthenticated HTTP demo. Docker and native |
 | `OAUTH2_PROXY_MANAGED` | `true` | CLI supervises the proxy process. Set false for a separate Docker proxy; skips host binary/HTTPS port availability checks while retaining the authentication UI |
@@ -192,18 +191,30 @@ See [Reset DeciFlow](#reset-deciflow) for full reset scope,
 - Under **Settings → Configurations → User Interface**, select **Input**, **Details**, **Response**, or **Review** to expand those sections by default. All start collapsed.
 - Selections are saved immediately in this browser for live results and history. Individual card toggles survive redraws and pagination for the current run. A shared link opens its requested section.
 
+## AI Assistance
+
+1. In **Settings → Configurations → AI Assistance**, choose a provider and model separately for **Criteria Generation** and **AI Analysis**.
+2. For **OpenAI**, set `OPENAI_API_KEY` in DeciFlow's `.env`. After changing the key, restart the native process or recreate the Compose UI container. The official endpoint is fixed. **Test Connection** checks model listing access only. Enter a model available to your account (default `gpt-5.6-terra`). Criteria generation requires Structured Outputs. Generation and analysis incur API charges.
+3. For **Ollama**, install a local chat model first. Select an address below, click **Connect and List Models**, and pick a model. No key is needed. Cloud models are excluded. Listing does not verify generation quality or compatibility.
+4. Set the timeout (default 600 seconds, range 1–900) and click **Save Changes**. Settings are shared in the server's SQLite database and apply to subsequent requests. Failures never switch providers.
+
+| Ollama location | Address selected in DeciFlow |
+|---|---|
+| Both processes on the same host | `http://127.0.0.1:11434` or `http://localhost:11434` |
+| DeciFlow in Compose, Ollama on the host | `http://host.docker.internal:11434` |
+| Service named ollama on the same Docker network | `http://ollama:11434` |
+
+The DeciFlow server must be able to reach Ollama. Compose does not start Ollama. Use only trusted servers. Start with small samples because long inputs may exceed the model's context window.
+
 ## Runtime configurations
 
 - **Configurations → Save Changes** saves results per page and enabled runtime overrides atomically in SQLite.
-- Runtime fields cover Decision Engine, Laya URL/model/total and question token budgets/concurrency, Jev model/request byte budget/concurrency, and OpenAI Criteria authoring model.
+- Runtime fields cover Decision Engine, Laya URL/model/total and question token budgets/concurrency, Jev model/request byte budget/concurrency.
 - Each field shows its environment identifier, source, application timing, concise help, and the localized reference comments from `.env.example`. Both engines' effective configuration is validated before saving.
 - Switching to Jev requires a configured `JEV_API_KEY` and an explicit cost confirmation; there is no fallback. The browser reloads to reflect saved runtime settings; the server need not restart.
 
 - New runs use the saved configuration. Active runs retain their engine, model, URL, budgets and concurrency. Recoverable new runs persist these non-secret settings and restore them even if Configurations changed.
 - Existing legacy runs without such a snapshot still stop recovery if the engine/model changed. Credentials are read from the environment and never saved in run snapshots. AI Criteria generation uses the settings captured when that request starts.
-
-`OPENAI_ANALYSIS_MODEL` is managed separately in `.env` and displayed read-only
-under Environment and Deployment. It is never substituted with the Criteria model.
 
 - API keys (`LAYA_API_KEY`, `JEV_API_KEY`, `OPENAI_API_KEY`) remain in `.env`; the UI shows only whether they are set. Server port, data/log directories, trusted origins, and Compose profiles stay under deployment control.
 - The Environment and Deployment section describes them without offering edits. Remote Laya model loading, GPU, workers, ports and mounts remain settings of that host/container. A UI override never edits `.env`.

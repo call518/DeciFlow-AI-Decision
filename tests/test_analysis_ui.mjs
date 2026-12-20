@@ -20,7 +20,7 @@ test('Analysis tab previews evidence without a paid request when settings are in
   await vm.runInContext('handleLoadAnalysis()',context);
   assert.equal(calls.length,1);assert.equal(calls[0].generate,false);
   assert.equal(nodes.get('analysis-input').textContent,'<script>untrusted input</script>');
-  assert.match(nodes.get('analysis-status').textContent,/OPENAI_API_KEY and OPENAI_ANALYSIS_MODEL/);
+  assert.match(nodes.get('analysis-status').textContent,/AI Assistance/);
   assert.equal(nodes.get('analyze').disabled,true);
 });
 
@@ -94,4 +94,16 @@ test('Analysis window close button closes its own window without requesting anal
   const {nodes,context}=page(()=>{throw Error('close must not fetch');});
   let closed=false;context.close=()=>{closed=true;};
   nodes.get('close-analysis').onclick();assert.equal(closed,true);
+});
+
+test('Analysis stops before inference if the provider changed after opening the card',async()=>{
+  const calls=[];
+  const {nodes,context}=page(async(url,options)=>{
+    calls.push(JSON.parse(options.body));
+    return ok({...preview(true),configuration:{provider:'OpenAI',available:true,model:'changed'}});
+  });
+  context.location.hash='#'+encodeURIComponent(JSON.stringify({provider:'Ollama',available:true,model:'local'}));
+  await vm.runInContext('handleLoadAnalysis()',context);
+  assert.deepEqual(calls.map(body=>body.generate),[false]);
+  assert.match(nodes.get('analysis-status').textContent,/Refresh the main page/);
 });

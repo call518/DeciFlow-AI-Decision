@@ -20,38 +20,30 @@ identifies one question within it. Sample UUIDs are fixed in the bundled JSON fi
 For each Choice option, **Needs Review** explicitly marks selections requiring human
 review, such as unknown/other. The saved `reviewOptions` list contains those option
 IDs. An empty list disables selection-based review; it does not disable uncertainty.
-ChatGPT generation uses the same `defaultDecision` and `reviewOptions` validation.
+AI generation uses the same `defaultDecision` and `reviewOptions` validation.
 
 ## Generate Criteria With AI
 
-In **Add Profile**, expand **Generate With AI**. Configure `OPENAI_API_KEY` and
-`OPENAI_CRITERIA_MODEL` (default `gpt-5.6-terra`, requires Responses API Structured
-Outputs) in DeciFlow's `.env` and restart DeciFlow. The key stays on the backend.
-
-
-AI generation is optional assistance for authoring the core rules that shape
-classification quality. No OpenAI key is needed to create, edit, or save Criteria
-manually using this guide. The default model balances intelligence and cost;
-review generated rules against representative samples. `.env.example` lists
-representative model names and links to the official catalog for availability.
+Select OpenAI or a local Ollama model for Criteria Generation in [AI Assistance](configuration.md#ai-assistance).
+In **Add Profile**, expand **Generate With AI**. Review generated rules against representative samples.
+Manual authoring and local Ollama do not require an OpenAI key.
 
 1. Select a registered Local File, Remote File (SSH), or HDFS (Native / WebHDFS) Source; select one SSH Host for a Remote File Source.
 2. Set **Sample Count** (enter a positive integer; default: 10; no count limit) and Events Per Sample for TEXT input,
    then select **Preview Source Samples**. Sample Count counts inputs; Events Per Sample
-   groups TEXT events within each input. More samples consume more tokens and may increase API charges.
+   groups TEXT events within each input. More samples consume more tokens and may increase OpenAI charges.
    JSONL shows a read-only explanation: one record is one sample, using the configured content field.
-3. Review, edit, or remove the samples. Preview scans the entire Source and randomly
-   selects up to the chosen count, excluding empty inputs and inputs over 150,000
-   UTF-8 bytes. Selected samples total at most 150,000 UTF-8 bytes; Source size or
-   this limit may reduce the count. Scans exceeding 20 seconds fail without returning
-   a partial preview. Preview again to draw a new sample. Preview does not send data
-   to OpenAI; generation sends the displayed, edited samples without resampling.
-   Changing Sample Count clears the preview; preview again before generating.
-4. Leave **Analysis Purpose Mode** on **Automatic (ChatGPT)** (the default) to
+3. Review, edit, or remove the samples. Check the file counts across all pages and the path above each sample.
+   - Preview randomly samples within each file, including wildcard matches. Files share the requested count evenly. Unused slots go to other files. If there are more eligible files than slots, a random subset is selected.
+   - Samples alternate between files. Counts include files that yielded inputs, even if no samples remain. Paths and counts are not added to the AI request.
+   - Empty inputs are skipped. The total limit is 150,000 UTF-8 bytes. Large inputs may reduce the sample count or exclude files.
+   - Scans exceeding 20 seconds fail without a partial preview. Changing Sample Count clears the preview. Preview again to resample.
+   - Preview sends nothing to the provider. Generation uses the remaining edited samples across all pages.
+4. Leave **Analysis Purpose Mode** on **Automatic** (the default) to
    infer a purpose from the samples, or choose **Manual** and enter your purpose.
    Select **Generate Criteria**. The shown samples, mode, manual purpose (if any),
-   any Additional Instructions, and application authoring rules are sent to OpenAI.
-   Remove sensitive content first. Generation incurs OpenAI API charges.
+   any Additional Instructions, and application authoring rules are sent to the selected provider.
+   Remove sensitive content first. OpenAI requests incur charges.
 5. Review **Suggested Analysis Purpose** in automatic mode, or **Analysis Purpose**
    in manual mode, plus the populated Name, shared instructions, Decisions, options or
    levels, Default Chart Decision, and token estimates.
@@ -64,7 +56,7 @@ use in the Task. This field does not update Task settings. For JSONL, this input
 is hidden: each record is one complete sample, using the Source's content field.
 The format rule applies equally to local and remote Sources.
 
-**Analysis Purpose Mode** defaults to **Automatic (ChatGPT)**. No purpose input
+**Analysis Purpose Mode** defaults to **Automatic**. No purpose input
 is required: AI suggests an objective supported by the samples and generates the
 complete Criteria in the same request. Review the suggestion before saving; samples
 do not establish your actual business requirements. The purpose is included in the
@@ -307,7 +299,7 @@ for per-decision uncertainty and review reasons.
 ## Revise Existing Criteria With AI
 
 - In Edit, expand **Generate With AI**. The same **Analysis Purpose Mode** and **Additional Instructions** fields are available as in creation.
-- **Automatic (ChatGPT)** reviews the current draft and infers its existing objective; **Manual** requires an **Analysis Purpose**. The current draft is sent to OpenAI; Source samples are optional. This incurs OpenAI API charges.
+- **Automatic** reviews the current draft and infers its existing objective; **Manual** requires an **Analysis Purpose**. The current draft is sent to the selected provider; Source samples are optional. OpenAI requests incur charges.
 - Review the returned draft and select **Save Changes** to persist it under the same Criteria ID. Generation does not save automatically. Existing runs retain their original Criteria.
 - Replies are discarded if the editor is closed, reopened, or changed while the request is pending.
 

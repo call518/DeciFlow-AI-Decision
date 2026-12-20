@@ -163,7 +163,9 @@ async def test_hdfs_preview_and_explicit_connection_test(source: dict) -> None:
     path = Path(source["path"]) / "input.jsonl"
     path.write_text("\n".join(json.dumps({"text": str(index)}) for index in range(25)))
     spec = register({**source, "format": "jsonl", "contentField": "text"})
-    samples = await preview_samples({"sourceId": spec["sourceId"], "sampleCount": 10})
+    samples = (
+        await preview_samples({"sourceId": spec["sourceId"], "sampleCount": 10})
+    )["samples"]
     assert len(samples) == 10 and len(set(samples)) == 10
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=server.app), base_url="http://localhost"

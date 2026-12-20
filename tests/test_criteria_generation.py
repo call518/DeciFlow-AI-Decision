@@ -29,10 +29,17 @@ def generated() -> dict[str, Any]:
                 "label": "Status",
                 "type": "choice",
                 "instructions": "Choose the final status.",
-                "reviewOptions": ["unknown"],
                 "options": [
-                    {"id": "complete", "definition": "All work is finished."},
-                    {"id": "unknown", "definition": "Evidence is insufficient."},
+                    {
+                        "id": "complete",
+                        "definition": "All work is finished.",
+                        "needsReview": False,
+                    },
+                    {
+                        "id": "unknown",
+                        "definition": "Evidence is insufficient.",
+                        "needsReview": True,
+                    },
                 ],
             },
             {
@@ -126,10 +133,11 @@ async def test_generate_then_save_and_reload(
     monkeypatch.setenv("DECISION_ENGINE", engine)
     PROFILES.clear()
     monkeypatch.setenv("OPENAI_API_KEY", "private-test-key")
-    if model is None:
-        monkeypatch.delenv("OPENAI_CRITERIA_MODEL", raising=False)
-    else:
-        monkeypatch.setenv("OPENAI_CRITERIA_MODEL", model)
+    if model:
+        monkeypatch.setattr(
+            "deciflow.runtime_config.load_overrides",
+            lambda: {"CRITERIA_OPENAI_MODEL": model},
+        )
     original_client = httpx.AsyncClient
     calls = []
 
@@ -174,7 +182,7 @@ async def test_generate_then_save_and_reload(
         transport=httpx.ASGITransport(app=server.app), base_url="http://localhost"
     ) as client:
         monkeypatch.setattr(
-            generation.httpx,
+            httpx,
             "AsyncClient",
             lambda **kw: original_client(
                 transport=httpx.MockTransport(handle_request), **kw
@@ -260,7 +268,7 @@ async def test_source_preview_respects_content_field(
     if sample_count is not None:
         selection["sampleCount"] = sample_count
     monkeypatch.setattr(generation.random, "randrange", lambda seen: 0)
-    samples = await generation.preview_samples(selection)
+    samples = (await generation.preview_samples(selection))["samples"]
     assert len(samples) == min(sample_count or 10, record_count)
     assert len(set(samples)) == len(samples)
     assert set(samples) <= {f"sample {i}" for i in range(record_count)}
@@ -324,7 +332,7 @@ async def test_bad_provider_response_never_changes_profiles(
     original = deepcopy(PROFILES)
     original_client = httpx.AsyncClient
     monkeypatch.setattr(
-        generation.httpx,
+        httpx,
         "AsyncClient",
         lambda **kw: original_client(
             transport=httpx.MockTransport(
@@ -361,14 +369,16 @@ async def test_ssh_preview_closes_reader(
     async def read_remote(spec: dict[str, Any]) -> Any:
         try:
             for i in range(150):
-                yield {"input": f"remote {i}"}
+                yield {"source": "ssh://example/file", "input": f"remote {i}"}
         finally:
             closed.append(True)
 
     monkeypatch.setattr(generation, "read_remote", read_remote)
-    samples = await generation.preview_samples(
-        {"sourceId": "registered", "sampleCount": sample_count}
-    )
+    samples = (
+        await generation.preview_samples(
+            {"sourceId": "registered", "sampleCount": sample_count}
+        )
+    )["samples"]
     assert len(samples) == sample_count
     assert set(samples) == {"remote 149"} | {
         f"remote {i}" for i in range(1, sample_count)
@@ -385,12 +395,10 @@ def test_openai_settings_reload_without_exposing_key(
     from deciflow.config import load_startup_settings
 
     monkeypatch.setenv("OPENAI_API_KEY", "old-test-key")
-    monkeypatch.setenv("OPENAI_CRITERIA_MODEL", "old-model")
     path = tmp_path / ".env"
-    path.write_text("OPENAI_API_KEY=new-test-key\nOPENAI_CRITERIA_MODEL=gpt-4.1\n")
+    path.write_text("OPENAI_API_KEY=new-test-key\n")
     load_startup_settings(path)
     assert os.environ["OPENAI_API_KEY"] == "new-test-key"
-    assert os.environ["OPENAI_CRITERIA_MODEL"] == "gpt-4.1"
 
 
 @pytest.mark.anyio
@@ -432,7 +440,7 @@ async def test_generated_purpose_is_required(
         ],
     }
     monkeypatch.setattr(
-        generation.httpx,
+        httpx,
         "AsyncClient",
         lambda **kw: original_client(
             transport=httpx.MockTransport(
@@ -491,7 +499,6 @@ def test_new_generation_schema_supports_any_default_and_explicit_review_options(
     default: str,
 ) -> None:
     generated["defaultDecision"] = default
-    generated["decisions"][0]["reviewOptions"] = ["unknown"]
     profile = generation.convert_generated_profile(generated)
     assert profile["defaultDecision"] == default
     assert "primaryQuestion" not in profile
@@ -508,12 +515,50 @@ def test_generated_profiles_do_not_require_a_choice(generated: dict[str, Any]) -
     assert "primaryQuestion" not in profile
 
 
-def test_generated_review_options_must_reference_real_options(
-    generated: dict[str, Any],
-) -> None:
-    generated["decisions"][0]["reviewOptions"] = ["missing"]
-    with pytest.raises(ValueError, match="Review options"):
+@pytest.mark.parametrize(
+    "flags,expected",
+    [
+        ([False, False], []),
+        ([True, True], ["complete", "unknown"]),
+        ([True, False], ["complete"]),
+    ],
+)
+def test_review_ids_come_only_from_marked_options(generated, flags, expected):
+    choice = generated["decisions"][0]
+    for option, flag in zip(choice["options"], flags, strict=True):
+        option["needsReview"] = flag
+    profile = generation.convert_generated_profile(generated)
+    assert profile["questions"]["status"]["reviewOptions"] == expected
+
+
+@pytest.mark.parametrize("invalid", [None, 1, "false", [], {}])
+def test_generated_review_flag_requires_boolean(generated, invalid):
+    generated["decisions"][0]["options"][0]["needsReview"] = invalid
+    with pytest.raises(TypeError, match="needsReview"):
         generation.convert_generated_profile(generated)
+
+
+@pytest.mark.anyio
+async def test_invalid_generated_review_flag_has_safe_error(monkeypatch, generated):
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic")
+
+    async def complete(*args):
+        generated["decisions"][0]["options"][0]["needsReview"] = "private-value"
+        return json.dumps({"analysisPurpose": "test", "profile": generated}), {}
+
+    monkeypatch.setattr(generation.ai_provider, "complete", complete)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://test",
+        headers={"Origin": "http://test"},
+    ) as client:
+        response = await client.post(
+            "/api/criteria/generate", json={"samples": ["sample"]}
+        )
+    assert response.status_code == 400
+    assert "review flag" in response.json()["error"]
+    assert "private-value" not in response.text
+    assert not load_records("criteria")
 
 
 @pytest.mark.anyio
@@ -536,12 +581,12 @@ async def test_preview_byte_limit_preserves_complete_samples(
 
     async def read_remote(spec: dict[str, Any]) -> Any:
         for _ in range(50):
-            yield {"input": text}
+            yield {"source": "ssh://example/file", "input": text}
 
     monkeypatch.setattr(generation, "read_remote", read_remote)
-    assert await generation.preview_samples(
-        {"sourceId": "registered", "sampleCount": 30}
-    ) == [text, text]
+    assert (
+        await generation.preview_samples({"sourceId": "registered", "sampleCount": 30})
+    )["samples"] == [text, text]
 
     monkeypatch.setattr(generation, "MAX_SAMPLE_BYTES", 10)
     with pytest.raises(ValueError, match="No nonempty Source samples fit"):
@@ -598,12 +643,12 @@ async def test_random_preview_excludes_empty_and_oversized_inputs(
 
     async def read_remote(spec: dict[str, Any]) -> Any:
         for text in [" ", "가" * 50_001, "usable input"]:
-            yield {"input": text}
+            yield {"source": "ssh://example/file", "input": text}
 
     monkeypatch.setattr(generation, "read_remote", read_remote)
-    assert await generation.preview_samples({"sourceId": "registered"}) == [
-        "usable input"
-    ]
+    assert (await generation.preview_samples({"sourceId": "registered"}))[
+        "samples"
+    ] == ["usable input"]
 
 
 @pytest.mark.anyio
@@ -620,7 +665,7 @@ async def test_random_preview_timeout_never_returns_a_prefix(
     async def read_remote(spec: dict[str, Any]) -> Any:
         try:
             for i in range(10):
-                yield {"input": f"sample {i}"}
+                yield {"source": "ssh://example/file", "input": f"sample {i}"}
             await asyncio.sleep(1)
         finally:
             closed.append(True)
@@ -676,7 +721,7 @@ async def test_revision_uses_current_profile_without_samples_and_does_not_save(
         )
 
     monkeypatch.setattr(
-        generation.httpx,
+        httpx,
         "AsyncClient",
         lambda **kwargs: original_client(
             transport=httpx.MockTransport(handle), **kwargs
@@ -712,7 +757,7 @@ async def test_revision_rejects_invalid_input_before_api(
     def unexpected(**kwargs):
         pytest.fail("Invalid revisions must not call OpenAI")
 
-    monkeypatch.setattr(generation.httpx, "AsyncClient", unexpected)
+    monkeypatch.setattr(httpx, "AsyncClient", unexpected)
     body = {
         "purposeMode": "manual",
         "purpose": "Clarify rules.",
@@ -786,7 +831,7 @@ async def test_common_authoring_modes_keep_additions_below_application_instructi
         )
 
     monkeypatch.setattr(
-        generation.httpx,
+        httpx,
         "AsyncClient",
         lambda **kwargs: original(transport=httpx.MockTransport(respond), **kwargs),
     )
@@ -812,8 +857,157 @@ async def test_invalid_additional_instructions_do_not_call_openai(
     def unexpected(**kwargs):
         pytest.fail("Invalid instructions must not call OpenAI")
 
-    monkeypatch.setattr(generation.httpx, "AsyncClient", unexpected)
+    monkeypatch.setattr(httpx, "AsyncClient", unexpected)
     with pytest.raises(ValueError, match="Additional Instructions"):
         await generation.generate_criteria(
             {"samples": ["sample"], "additionalInstructions": additional}
         )
+
+
+@pytest.mark.anyio
+async def test_ollama_structured_generation_and_independent_review(
+    monkeypatch: pytest.MonkeyPatch, generated: dict[str, Any]
+) -> None:
+    from deciflow import result_analysis
+    from deciflow.app_settings import save_settings
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    overrides = {"CRITERIA_PROVIDER": "Ollama", "CRITERIA_OLLAMA_MODEL": "local:4b"}
+    save_settings({"resultsPerPage": 30, "runtimeOverrides": overrides})
+    assert not result_analysis.analysis_configuration()["available"]
+    client = httpx.AsyncClient
+    calls = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert "authorization" not in request.headers
+        assert request.url.host == "127.0.0.1"
+        calls.append(request.url.path)
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "local:4b"}]})
+        body = json.loads(request.content)
+        assert request.url.path == "/api/chat" and body["stream"] is False
+        assert body["model"] == "local:4b"
+        if "format" in body:
+            assert (
+                body["format"]["properties"]["profile"] == generation.GENERATION_SCHEMA
+            )
+            text = json.dumps(
+                {"analysisPurpose": "Evaluate status", "profile": generated}
+            )
+        else:
+            assert "Write in Korean" in body["messages"][0]["content"]
+            text = "판정 검토"
+        return httpx.Response(
+            200,
+            json={
+                "model": "local:4b",
+                "done": True,
+                "done_reason": "stop",
+                "message": {"content": text},
+                "prompt_eval_count": 5,
+                "eval_count": 4,
+            },
+        )
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    draft = await generation.generate_criteria({"samples": ["Synthetic"]})
+    assert draft["profile"]["defaultDecision"] == "status"
+    overrides.update(ANALYSIS_PROVIDER="Ollama", ANALYSIS_OLLAMA_MODEL="local:4b")
+    save_settings({"resultsPerPage": 30, "runtimeOverrides": overrides})
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    report = await result_analysis.analyze_result({"input": "test"}, "ko")
+    assert report["analysis"] == "판정 검토"
+    assert report["metadata"]["usage"]["total_tokens"] == 9
+    assert calls == ["/api/tags", "/api/chat"] * 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "route,exception,expected",
+    [
+        ("samples", TimeoutError(), "Source sample preview timed out"),
+        ("generate", httpx.ReadTimeout("private"), "AI request timed out"),
+        ("samples", ValueError("private"), "Could not preview samples"),
+        ("generate", generation.InvalidDraft("private"), "failed Criteria validation"),
+        ("generate", httpx.ConnectError("private"), "AI request failed"),
+    ],
+)
+async def test_criteria_errors_identify_stage_without_leaking_content(
+    monkeypatch, route, exception, expected
+):
+    async def fail(body):
+        raise exception
+
+    handler = "preview_samples" if route == "samples" else "generate_criteria"
+    monkeypatch.setattr(server, handler, fail)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://test",
+        headers={"Origin": "http://test"},
+    ) as client:
+        response = await client.post(f"/api/criteria/{route}", json={})
+    assert response.status_code in {400, 502}
+    assert expected in response.json()["error"]
+    assert "private" not in response.text
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "sizes,count,expected",
+    [
+        ([1000, 100], 100, [50, 50]),
+        ([10, 1000], 100, [10, 90]),
+        ([1000, 10], 100, [90, 10]),
+        ([100, 100, 100], 100, [33, 33, 34]),
+        ([3] * 20, 10, [0] * 10 + [1] * 10),
+    ],
+)
+async def test_preview_balances_distinct_files(tmp_path, sizes, count, expected):
+    for index, size in enumerate(sizes):
+        (tmp_path / f"{index}.log").write_text(
+            "\n".join(f"{index}:{row}" for row in range(size))
+        )
+    source = save_sources(
+        [
+            {
+                "id": "a" * 32,
+                "name": "Mixed",
+                "type": "local",
+                "path": f"{tmp_path}/*.log\n{tmp_path}/0.log",
+            }
+        ]
+    )[0]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://localhost",
+        headers={"Origin": "http://localhost"},
+    ) as client:
+        response = await client.post(
+            "/api/criteria/samples",
+            json={"sourceId": source["id"], "sampleCount": count},
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(set(data["samples"])) == count
+    assert len(data["files"]) == len(sizes)
+    assert sorted(data["sampleFiles"].count(i) for i in range(len(sizes))) == sorted(
+        expected
+    )
+    for text, index in zip(data["samples"], data["sampleFiles"], strict=True):
+        assert Path(data["files"][index]).stem == text.split(":")[0]
+    assert len(set(data["sampleFiles"][: len(sizes)])) == min(count, len(sizes))
+
+
+def test_byte_budget_preserves_distinct_files(monkeypatch):
+    monkeypatch.setattr(generation, "MAX_SAMPLE_BYTES", 9)
+    sampler = generation._FileSampler(4)
+    for path, text in [("a", "가가가"), ("a", "가"), ("b", "나나"), ("c", " ")]:
+        sampler.add(path, text)
+    data = sampler.preview()
+    assert data["files"] == ["a", "b", "c"]
+    assert sorted(data["sampleFiles"]) == [0, 1]
+    assert set(data["samples"]) == {"가", "나나"}

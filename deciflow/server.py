@@ -31,6 +31,7 @@ from starlette.responses import FileResponse, JSONResponse, Response, StreamingR
 from starlette.routing import Route
 from uvicorn.config import LOGGING_CONFIG
 
+from deciflow import ai_provider
 from deciflow.actions import (
     ACTION_USERS,
     ensure_actions_available,
@@ -67,6 +68,8 @@ from deciflow.config_store import (
 from deciflow.configured_sources import follow_configured, read_configured
 from deciflow.criteria_generation import (
     MAX_SAMPLE_BYTES,
+    InvalidDraft,
+    InvalidReviewFlag,
     generate_criteria,
     preview_samples,
 )
@@ -97,7 +100,7 @@ from deciflow.result_analysis import (
 )
 from deciflow.result_payload import compact_result
 from deciflow.result_store import close_result_store, open_result_store
-from deciflow.runtime_config import configuration_description
+from deciflow.runtime_config import configuration_description, effective_values
 from deciflow.source_registry import (
     ensure_central_gov_source,
     ensure_local_gov_source,
@@ -212,7 +215,8 @@ def _host_info() -> Result:
 async def handle_status(request: Request) -> Response:
     """Report the active engine and its budget without exposing credentials."""
     try:
-        engine = get_engine()
+        runtime = effective_values()
+        engine = get_engine(runtime)
     except ValueError as error:
         log_failure("handle_status", error)
         return _json(503, {"error": str(error)})
@@ -223,7 +227,8 @@ async def handle_status(request: Request) -> Response:
             "engine": engine.name,
             "model": engine.model,
             "authenticationEnabled": os.getenv("OAUTH2_PROXY_ENABLED") == "true",
-            "analysis": analysis_configuration(),
+            "analysis": ai_provider.configuration("ANALYSIS", runtime),
+            "authoring": ai_provider.configuration("CRITERIA", runtime),
             "workingDirectory": str(Path.cwd()),
             "profiles": {key: value["label"] for key, value in PROFILES.items()},
             "chartDefaults": {
@@ -1480,6 +1485,7 @@ async def handle_criteria_generation(request: Request) -> Response:
         return _json(
             403, {"error": "Criteria generation requires a trusted UI origin."}
         )
+    preview = request.url.path.endswith("/samples")
     try:
         raw = bytearray()
         async for chunk in request.stream():
@@ -1490,25 +1496,37 @@ async def handle_criteria_generation(request: Request) -> Response:
         body = json.loads(raw)
         if not isinstance(body, dict):
             raise TypeError("Provide a Criteria generation request object.")
-        if request.url.path.endswith("/samples"):
-            return _json(200, {"samples": await preview_samples(body)})
+        if preview:
+            return _json(200, await preview_samples(body))
         return _json(200, await generate_criteria(body))
-    except (httpx.HTTPError, TimeoutError) as error:
+    except (httpx.TimeoutException, TimeoutError) as error:
         log_failure("handle_criteria_generation", error)
-        return _json(
-            502, {"error": "Source or OpenAI request timed out or failed. Retry."}
+        message = (
+            "Source sample preview timed out."
+            if preview
+            else "AI request timed out. Check the provider and Criteria timeout."
         )
+        return _json(502, {"error": message})
+    except httpx.HTTPError as error:
+        log_failure("handle_criteria_generation", error)
+        message = (
+            "Source sample request failed."
+            if preview
+            else "AI request failed. Check the provider, endpoint and model."
+        )
+        return _json(502, {"error": message})
     except (ValueError, TypeError, OSError, KeyError) as error:
         log_failure("handle_criteria_generation", error)
-        # Provider bodies and Source contents may contain secrets; never echo them.
-        return _json(
-            400,
-            {
-                "error": "Could not generate Criteria or preview samples. "
-                "Check the Source, samples, purpose, OpenAI settings, and retry. "
-                "No changes were saved."
-            },
-        )
+        # Only fixed messages may reach the UI, never provider output or samples.
+        if preview:
+            message = "Could not preview samples. Check the Source and sample settings."
+        elif isinstance(error, InvalidReviewFlag):
+            message = "The AI returned an invalid review flag for a Choice option. No changes were saved."
+        elif isinstance(error, InvalidDraft):
+            message = "The AI draft failed Criteria validation. Try a different model or revise your instructions. No changes were saved."
+        else:
+            message = "Could not generate Criteria. Check the AI settings, samples and purpose. No changes were saved."
+        return _json(400, {"error": message})
 
 
 async def handle_criteria(request: Request) -> Response:
@@ -1689,6 +1707,24 @@ async def handle_settings(request: Request) -> Response:
         return _json(400, {"error": str(error)})
 
 
+async def handle_ai_probe(request: Request) -> Response:
+    """Check a supported endpoint on explicit user action without inference."""
+    if not _allowed_origin(request):
+        return _json(403, {"error": "Configurations require a trusted UI origin."})
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise TypeError
+        models = await ai_provider.probe(
+            body.get("provider", ""), body.get("endpoint", "")
+        )
+        return _json(200, {"models": models})
+    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+        return _json(
+            400, {"error": "AI connection failed. Check the endpoint or API key."}
+        )
+
+
 async def handle_configuration(request: Request) -> Response:
     """Read safe runtime metadata or atomically save application preferences."""
     if not _allowed_origin(request):
@@ -1758,13 +1794,13 @@ async def handle_result_analysis(request: Request) -> Response:
                     "resultNumber": result.get("resultNumber", sequence),
                 },
             )
-        return _json(200, await analyze_result(context, language))
+        return _json(
+            200, await analyze_result(context, language, body.get("destination"))
+        )
     except (httpx.HTTPError, TimeoutError):
         return _json(
             502,
-            {
-                "error": "OpenAI analysis timed out or could not connect. Retry if needed."
-            },
+            {"error": "AI analysis timed out or could not connect. Retry if needed."},
         )
     except (ValueError, TypeError, KeyError) as error:
         # Never expose provider response bodies, credentials, or saved input in errors.
@@ -2049,6 +2085,7 @@ app = Starlette(
     routes=[
         Route("/api/reset/status", handle_reset_status, methods=["POST"]),
         Route("/api/reset", handle_reset, methods=["POST"]),
+        Route("/api/ai/probe", handle_ai_probe, methods=["POST"]),
         Route("/api/configuration", handle_configuration, methods=["POST", "PUT"]),
         Route("/api/restart", handle_restart, methods=["POST"]),
         Route("/api/settings", handle_settings, methods=["POST", "PUT"]),

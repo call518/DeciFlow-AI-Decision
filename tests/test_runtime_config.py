@@ -13,6 +13,14 @@ from deciflow.config import get_engine, get_model
 from deciflow.runtime_config import configuration_description, effective_values
 
 
+def test_ai_timeout_defaults_and_explicit_values() -> None:
+    defaults = effective_values({})
+    assert defaults["CRITERIA_TIMEOUT"] == defaults["ANALYSIS_TIMEOUT"] == "600"
+    saved = effective_values({"CRITERIA_TIMEOUT": "120", "ANALYSIS_TIMEOUT": "300"})
+    assert saved["CRITERIA_TIMEOUT"] == "120"
+    assert saved["ANALYSIS_TIMEOUT"] == "300"
+
+
 def test_overrides_persist_and_engine_budgets_are_frozen() -> None:
     save_settings(
         {
@@ -56,7 +64,11 @@ def test_overrides_persist_and_engine_budgets_are_frozen() -> None:
         {"LAYA_API_URL": "https://user:password@example.invalid/v1/systemone"},
         {"JEV_CONCURRENCY": "0"},
         {"JEV_MAX_INPUT_BYTES": "30001"},
-        {"OPENAI_CRITERIA_MODEL": ""},
+        {"CRITERIA_OPENAI_MODEL": ""},
+        {"ANALYSIS_PROVIDER": "Ollama"},
+        {"ANALYSIS_TIMEOUT": "0"},
+        {"CRITERIA_OLLAMA_ENDPOINT": "http://example.com"},
+        {"CRITERIA_PROVIDER": "Ollama", "CRITERIA_OLLAMA_MODEL": "example:4b-cloud"},
         {"LAYA_HEAD_TOKENS": True},
     ],
 )
@@ -212,3 +224,102 @@ def test_ui_model_override_does_not_change_separate_laya_server(
     )
     assert get_engine().model == "english"
     assert get_model("laya") == "multilingual"
+
+
+@pytest.mark.anyio
+async def test_probe_restricts_destination_and_filters_cloud_models(monkeypatch):
+    from deciflow import ai_provider
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    client = httpx.AsyncClient
+    seen = []
+
+    def respond(request):
+        seen.append(str(request.url))
+        if request.url.host == "api.openai.com":
+            assert request.headers["Authorization"] == "Bearer synthetic-key"
+            return httpx.Response(200, json={"data": []})
+        assert "authorization" not in request.headers
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {"name": "a-cloud"},
+                    {"name": "alias", "remote_model": "remote"},
+                    {"name": "local:4b"},
+                ]
+            },
+        )
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    async with client(
+        transport=httpx.ASGITransport(app=server.app), base_url="http://test"
+    ) as browser:
+        path = "/api/ai/probe"
+        assert (await browser.post(path, json={})).status_code == 403
+        browser.headers["Origin"] = "http://test"
+        for endpoint in [
+            "http://127.0.0.1:11434/path",
+            "http://localhost:80",
+            "https://other.invalid",
+        ]:
+            assert (
+                await browser.post(
+                    path, json={"provider": "Ollama", "endpoint": endpoint}
+                )
+            ).status_code == 400
+        assert not seen
+        endpoint = ai_provider.LOCAL_ENDPOINTS[0]
+        response = await browser.post(
+            path, json={"provider": "Ollama", "endpoint": endpoint}
+        )
+        assert response.json() == {"models": ["local:4b"]}
+        assert (
+            await browser.post(path, json={"provider": "OpenAI", "endpoint": endpoint})
+        ).status_code == 200
+        assert seen == [endpoint + "/api/tags", "https://api.openai.com/v1/models"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("reason", ["length", "error", ""])
+async def test_incomplete_ollama_analysis_never_calls_openai(monkeypatch, reason):
+    from deciflow import result_analysis
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+    save_settings(
+        {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "ANALYSIS_PROVIDER": "Ollama",
+                "ANALYSIS_OLLAMA_MODEL": "local",
+            },
+        }
+    )
+    client = httpx.AsyncClient
+
+    def respond(request):
+        assert request.url.host == "127.0.0.1"
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "local"}]})
+        return httpx.Response(
+            200,
+            json={
+                "done": True,
+                "done_reason": reason,
+                "message": {"content": "incomplete"},
+            },
+        )
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    with pytest.raises(ValueError, match="did not complete"):
+        await result_analysis.analyze_result({}, "en")
+    with pytest.raises(ValueError, match="settings changed"):
+        await result_analysis.analyze_result({}, "en", {"provider": "OpenAI"})

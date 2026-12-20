@@ -137,8 +137,7 @@ See [Task recovery](docs/tasks.md#recovery-after-a-server-restart) and
 
 - **Interface language** — Choose English or 한국어 in **Settings → Configurations → User Interface**. DeciFlow remembers the choice in this browser and uses it for new AI Analysis windows.
 - **AI Analysis:** review a selected result against its saved input and Criteria
-  in a movable, resizable popup window. Requires a separate OpenAI analysis model and incurs API
-  charges. See [result analysis](docs/results.md#ai-analysis).
+  in a movable, resizable popup window. Choose OpenAI or local Ollama independently in **Configurations → AI Assistance**. See [result analysis](docs/results.md#ai-analysis).
 - **Flexible decisions:** combine category choices, probability-weighted scores, and
   yes/no probabilities. System profiles cover Normal, Warning, Error, Security,
   Other, urgency, and work-ticket probability.
@@ -154,9 +153,9 @@ See [Task recovery](docs/tasks.md#recovery-after-a-server-restart) and
   percentiles. Filtering and pagination do not change run metrics.
 - **Controlled automation:** Python Actions, recorded execution errors, reusable
   settings, reference checks, and confirmation for destructive maintenance.
-- **AI-assisted Criteria:** draft or revise profiles with OpenAI after reviewing
-  sample data. Authoring is separate from classification and incurs API charges;
-  see [Criteria](docs/criteria.md#generate-criteria-with-ai).
+- **AI-assisted Criteria:** draft or revise profiles with OpenAI or local Ollama after reviewing
+  sample data. Only OpenAI incurs OpenAI API charges.
+  See [Criteria](docs/criteria.md#generate-criteria-with-ai).
 
 ## Example Applications
 
@@ -190,8 +189,7 @@ requires a vision model.
 - Higher client concurrency does not guarantee greater inference throughput.
   Engine capacity and admission limits apply.
 - Laya receives inputs on your selected server; Jev sends them to TypeSafe and
-  incurs charges. Optional AI authoring sends reviewed samples to OpenAI.
-  AI Analysis sends the selected input, saved Criteria, and decision. Result storage
+  incurs charges. AI authoring sends reviewed samples and AI Analysis sends selected evidence to their respective providers. OpenAI requests incur charges. Result storage
   includes original inputs and Action outcomes. Protect data and backups;
   disk retention is not automatic.
 

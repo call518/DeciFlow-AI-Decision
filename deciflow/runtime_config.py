@@ -4,6 +4,7 @@ import os
 import re
 from typing import Any
 
+from deciflow import ai_provider
 from deciflow.config_store import load_records
 from deciflow.paths import RESOURCE_ROOT
 
@@ -71,13 +72,6 @@ FIELDS: dict[str, tuple[str, str, str, list[str] | None, str]] = {
         None,
         "Positive simultaneous requests per run. Other Tasks have independent limits.",
     ),
-    "OPENAI_CRITERIA_MODEL": (
-        "Criteria Authoring Model",
-        "AI Assistance",
-        "gpt-5.6-terra",
-        None,
-        "Used only by Generate With AI. Requires Responses API Structured Outputs and model access. Generation incurs charges; review the generated draft before saving.",
-    ),
 }
 
 
@@ -91,8 +85,14 @@ def effective_values(overrides: dict[str, str] | None = None) -> dict[str, str]:
     """Resolve UI overrides, environment values, then built-in defaults."""
     saved = load_overrides() if overrides is None else overrides
     return {
-        key: saved.get(key, os.getenv(key, str(field[2])))
-        for key, field in FIELDS.items()
+        **{
+            key: saved.get(key, os.getenv(key, str(field[2])))
+            for key, field in FIELDS.items()
+        },
+        **{
+            key: saved.get(key, default)
+            for key, default in ai_provider.DEFAULTS.items()
+        },
     }
 
 
@@ -142,7 +142,6 @@ def configuration_description(language: str = "en") -> dict[str, Any]:
         "DECIFLOW_LOG_DIR",
         "DECIFLOW_CSRF_TRUSTED_ORIGINS",
         "COMPOSE_PROFILES",
-        "OPENAI_ANALYSIS_MODEL",
     ]:
         environment.append(
             {
@@ -154,6 +153,9 @@ def configuration_description(language: str = "en") -> dict[str, Any]:
         )
     return {
         "fields": fields,
+        "ai": {key: values[key] for key in ai_provider.DEFAULTS},
+        "ollamaEndpoints": ai_provider.LOCAL_ENDPOINTS,
+        "openaiEndpoint": ai_provider.OPENAI,
         "overrides": overrides,
         "environment": environment,
         "credentialReferences": {
@@ -171,7 +173,10 @@ def validate_overrides(value: object) -> dict[str, str]:
     """Validate all effective settings before one atomic preference save."""
     from deciflow.config import get_engine
 
-    if not isinstance(value, dict) or set(value) - FIELDS.keys():
+    if (
+        not isinstance(value, dict)
+        or set(value) - FIELDS.keys() - ai_provider.DEFAULTS.keys()
+    ):
         raise ValueError("Provide only supported runtime settings.")
     if any(not isinstance(item, str) or len(item) > 2000 for item in value.values()):
         raise ValueError(
@@ -184,8 +189,6 @@ def validate_overrides(value: object) -> dict[str, str]:
         get_engine({**values, "DECISION_ENGINE": name})
     if selected.name == "jev" and not selected.api_key:
         raise ValueError("Configure JEV_API_KEY in .env before selecting Jev.")
-    if not values["OPENAI_CRITERIA_MODEL"] or any(
-        char.isspace() for char in values["OPENAI_CRITERIA_MODEL"]
-    ):
-        raise ValueError("OPENAI_CRITERIA_MODEL must be a nonempty model identifier.")
+    for feature in ai_provider.FEATURES:
+        ai_provider.configuration(feature, values)
     return overrides

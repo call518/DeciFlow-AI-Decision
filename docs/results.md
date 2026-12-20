@@ -16,19 +16,18 @@ Select the failed Action count to replace all filters with **Action Status → F
 
 ## AI Analysis
 
-- Each result card has an **AI Analysis** button. Configure both `OPENAI_API_KEY` and the dedicated `OPENAI_ANALYSIS_MODEL` in DeciFlow's `.env`, then restart DeciFlow and refresh the browser. The model defaults to `gpt-5.6-terra`; an explicitly blank model disables analysis.
-- `OPENAI_CRITERIA_MODEL` remains exclusive to Criteria authoring. Use one execution method: restart the native DeciFlow process, or recreate the UI container after changing Docker environment settings.
+- Choose OpenAI or local Ollama for **AI Analysis** in [AI Assistance](configuration.md#ai-assistance), independently of Criteria Generation.
 
 - For a saved, completed decision with input, clicking opens a movable, resizable popup window and requests analysis once. It requests up to 1040 × 820 pixels, fits the available screen, and uses the shared confirmation-window styling with a close button.
 - Browser settings may block popups or open them as tabs. Failed results and results without input cannot be analyzed.
-- The server reads the original input, any normalized `decisionInput`, frozen run Criteria, decisions/probabilities, input-limit metadata, and reviewer corrections. It sends only the selected evidence to OpenAI; API charges apply. API keys stay on the backend.
+- The server reads the original input, any normalized `decisionInput`, frozen run Criteria, decisions/probabilities, input-limit metadata, and reviewer corrections. It sends only the selected evidence to the selected provider. OpenAI requests incur charges. API keys stay on the backend.
 - The analysis model reviews supporting evidence, alternatives, missing context and further checks; it cannot recover the original engine's internal reasoning and must not assume the original answer is correct.
 - **Decision Result** reports the saved engine output; **AI Review Opinion** contains the analysis model's assessment and alternatives, without creating a new decision.
 
 - Each new analysis window uses the DeciFlow interface language (English by default or Korean) and leaves decisions, reviews and Actions unchanged. Results are shown as text; input and saved Criteria are expandable.
 - A collapsed **Analysis Metadata** section below them summarizes the requested/response models, response status, request duration (including network time), token usage (including cached input and reasoning token subsets), service tier, response/request IDs, and the provider creation time in UTC.
 - Missing values show Not Reported rather than zero. Expanding details does not make API requests. Analysis is not saved in execution history or exports.
-- Reloading the window or choosing **Analyze Again** makes another paid request; failures are not retried automatically. Inputs above 200,000 UTF-8 JSON bytes are rejected without being sent or silently truncated.
+- Reloading the window or choosing **Analyze Again** makes another request. OpenAI charges apply. Failures are not retried automatically. Inputs above 200,000 UTF-8 JSON bytes are rejected without being sent or silently truncated.
 
 
 ## Request body

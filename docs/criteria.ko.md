@@ -16,40 +16,32 @@
 
 Choice 선택지의 **Needs Review**를 체크하면 Unknown/Other처럼 사람이 검토해야 하는
 선택을 명시적으로 지정합니다. 저장된 `reviewOptions`는 해당 선택지 ID 목록입니다.
-빈 목록은 선택값에 따른 검토만 끄며 불확실성 검사는 유지합니다. ChatGPT 자동 작성도 같은
+빈 목록은 선택값에 따른 검토만 끄며 불확실성 검사는 유지합니다. AI 자동 작성도 같은
 `defaultDecision`과 `reviewOptions` 검증을 사용합니다.
 
 ## AI로 Criteria 생성
 
-**Add Profile**에서 **Generate With AI**를 펼칩니다. DeciFlow의 `.env`에
-`OPENAI_API_KEY`와 `OPENAI_CRITERIA_MODEL`(기본 `gpt-5.6-terra`, Responses API의
-Structured Outputs 지원 필요)을 설정하고 DeciFlow를 재시작하세요.
-키는 백엔드에서만 사용합니다.
-
-
-AI 생성은 분류 품질을 좌우하는 핵심 규칙 작성을 돕는 선택적 기능입니다.
-OpenAI 키 없이도 이 가이드를 따라 Criteria를 직접 작성·수정·저장할 수 있습니다.
-기본 모델은 지능과 비용의 균형을 고려한 선택이며, 생성한 기준은 대표 샘플로
-검토하세요. `.env.example`의 모델명 예시와 공식 목록에서 사용 가능 여부를 확인하세요.
+[AI 지원](configuration.ko.md#ai-지원)에서 판정 기준 생성용 OpenAI 또는 로컬 Ollama 모델을 선택합니다.
+**Add Profile**에서 **Generate With AI**를 펼치세요. 생성 결과는 대표 샘플로 검토하세요.
+직접 작성하거나 로컬 Ollama를 사용하면 OpenAI 키가 필요 없습니다.
 
 1. 등록된 Local File·Remote File (SSH)·HDFS (Native / WebHDFS) Source를 선택합니다. Remote File Source는 SSH Host 하나도 선택합니다.
 2. **Sample Count**(양의 정수 직접 입력, 기본값 10, 개수 상한 없음)를 지정하고, TEXT 입력은 Events Per Sample도
    지정한 뒤 **Preview Source Samples**를 누릅니다. Sample Count는 입력 샘플 개수,
    Events Per Sample는 각 샘플에 묶는 TEXT 이벤트 개수입니다. 샘플이 많을수록
-   토큰 소비와 API 비용이 늘어날 수 있습니다.
+   토큰 소비와 OpenAI 사용 비용이 늘어날 수 있습니다.
    JSONL은 입력칸 대신 레코드 하나가 샘플 하나이며 설정된 본문 필드를 사용한다는 안내를 표시합니다.
-3. 샘플을 확인·수정·제거합니다. 전체 Source를 훑어 지정한 개수만큼 무작위로
-   추출하며, 빈 입력과 개별 150,000 UTF-8 바이트 초과 입력은 제외합니다. 선택된
-   샘플은 총 150,000 UTF-8 바이트까지 허용하므로 Source 크기나 용량 제한에 따라
-   실제 개수는 적을 수 있습니다. 전체 읽기가 20초를 넘으면 일부 샘플을 반환하지
-   않고 실패합니다. 다시 미리보기 하면 새로 추출합니다. 미리보기는 OpenAI에
-   전송하지 않으며, 생성할 때는 다시 추출하지 않고 화면에서 수정한 샘플을 보냅니다. Sample Count를
-   변경하면 미리보기가 초기화되므로 생성 전에 다시 미리보기 하세요.
-4. **Analysis Purpose Mode**의 기본값 **Automatic (ChatGPT)**를 유지하면 샘플에서
+3. 전체 페이지의 파일별 개수와 각 샘플 위의 경로를 확인하고 샘플을 수정하거나 제거합니다.
+   - 와일드카드로 찾은 파일을 포함해 파일별로 균등 배분하고 각 파일 안에서 무작위로 추출합니다. 부족한 몫은 다른 파일에 배분합니다. 유효한 파일이 요청 수보다 많으면 파일을 무작위로 선택합니다.
+   - 파일을 번갈아 표시합니다. 입력이 있었던 파일은 남은 샘플이 0개여도 집계에 표시합니다. 경로와 집계 정보는 AI 요청에 추가하지 않습니다.
+   - 빈 입력은 제외합니다. UTF-8 합계 150,000바이트 한도로 인해 샘플 수가 줄거나 일부 파일이 빠질 수 있습니다.
+   - 전체 읽기가 20초를 넘으면 일부 결과를 반환하지 않고 실패합니다. 샘플 수를 변경하면 미리보기가 초기화됩니다. 다시 미리보기를 누르면 새로 추출합니다.
+   - 미리보기는 공급자에 데이터를 전송하지 않습니다. 생성할 때는 모든 페이지에 남은 샘플을 수정한 상태로 보냅니다.
+4. **Analysis Purpose Mode**의 기본값 **Automatic**를 유지하면 샘플에서
    목적을 추론합니다. 직접 지정하려면 **Manual**을 선택해 **Analysis Purpose**를
    입력하세요. **Generate Criteria**를 누르면 화면의 샘플, 모드, 수동 목적(입력한 경우),
-   추가 지침(입력한 경우), 앱의 작성 규칙을 OpenAI에 전달합니다.
-   민감한 내용은 먼저 제거하세요. OpenAI API 요금이 발생합니다.
+   추가 지침(입력한 경우), 앱의 작성 규칙을 선택한 공급자에 전달합니다.
+   민감한 내용은 먼저 제거하세요. OpenAI 선택 시 API 요금이 발생합니다.
 5. 자동 모드의 **Suggested Analysis Purpose** 또는 수동 모드의 **Analysis Purpose**와
    자동 입력된 이름, 공통 지침, 순서대로 구성된 Decisions, 선택지·단계,
    Default Chart Decision과 토큰 추정치를 검토합니다.
@@ -59,7 +51,7 @@ OpenAI 키 없이도 이 가이드를 따라 Criteria를 직접 작성·수정·
 - **Events Per Sample**는 TEXT 이벤트 몇 개를 미리보기 샘플 하나로 묶을지 정합니다. 예를 들어 5이면 이벤트 다섯 개가 샘플 하나가 됩니다. 실제 Task에서 사용할 묶음과 맞추세요. 이 값은 Task 설정을 변경하지 않습니다.
 - JSONL은 이 입력칸을 숨기며, 레코드 하나를 샘플 하나로 읽고 Source의 본문 필드를 사용합니다. 로컬·원격 모두 파일 위치가 아니라 입력 형식에 따라 같은 규칙을 적용합니다.
 
-**Analysis Purpose Mode**의 기본값은 **Automatic (ChatGPT)**입니다. 목적을 입력하지
+**Analysis Purpose Mode**의 기본값은 **Automatic**입니다. 목적을 입력하지
 않아도 AI가 샘플에 근거한 목적을 제안하고 같은 요청에서 Criteria 전체를 작성합니다.
 샘플만으로 실제 업무 요구를 확정할 수는 없으므로 저장 전에 제안한 목적을 확인하세요.
 분석 목적은 저장 후에도 유지되도록 프로필의 공통 지침에 포함합니다.
@@ -286,8 +278,8 @@ Choice 정의는 `reviewOptions`를 명시적으로 저장합니다. 공통 지�
 ## AI로 기존 Criteria 수정
 
 - Edit에서 **Generate With AI**를 펼칩니다. 최초 생성과 동일하게 **Analysis Purpose Mode**와 **Additional Instructions**를 제공합니다.
-- **Automatic (ChatGPT)**는 현재 초안을 검토하고 기존 목적을 추론하며, **Manual**은 **Analysis Purpose** 입력이 필요합니다. 현재 편집 중인 초안을 OpenAI로 보내며, Source 샘플은 선택 사항입니다.
-- OpenAI API 요금이 발생합니다. 반환된 초안을 검토하고 **Save Changes**를 눌러 같은 Criteria ID로 저장합니다. 생성만으로 자동 저장하지 않습니다. 기존 실행은 원래 Criteria를 유지합니다.
+- **Automatic**은 현재 초안을 검토하고 기존 목적을 추론하며, **Manual**은 **Analysis Purpose** 입력이 필요합니다. 현재 편집 중인 초안을 선택한 공급자로 보내며, Source 샘플은 선택 사항입니다.
+- OpenAI 선택 시 API 요금이 발생합니다. 반환된 초안을 검토하고 **Save Changes**를 눌러 같은 Criteria ID로 저장합니다. 생성만으로 자동 저장하지 않습니다. 기존 실행은 원래 Criteria를 유지합니다.
 - 요청 대기 중 편집기를 닫거나 다시 열거나 내용을 변경하면 해당 응답은 적용하지 않습니다.
 
 샘플 미리보기는 내부 스크롤 영역에 페이지당 10개씩 표시합니다. Previous/Next는
