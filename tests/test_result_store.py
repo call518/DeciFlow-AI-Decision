@@ -703,3 +703,33 @@ def test_choice_named_all_is_a_literal_filter_value(tmp_path: Path) -> None:
         len(store.page(run["jobId"], {"decision": "system:category"}, 10)["items"]) == 2
     )
     store.close()
+
+
+def test_action_status_filters(tmp_path: Path) -> None:
+    store = SQLiteResultStore(tmp_path / "results.db")
+    run = snapshot()
+    store.create(run["jobId"], run)
+    for i, status in enumerate(["success", "failed", "failed", None]):
+        item = event(i)
+        if status:
+            item["result"]["actionExecution"] = {
+                "status": status,
+                "interrupted": i == 2,
+            }
+        else:
+            item["result"]["error"] = "Processing failed"
+        store.append(run["jobId"], item, run)
+    for action, expected in [
+        ("success", 1),
+        ("failed", 2),
+        ("interrupted", 1),
+        ("none", 1),
+    ]:
+        page = store.page(run["jobId"], {"action": action}, 10)
+        assert len(page["items"]) == expected
+    assert not store.page(
+        run["jobId"], {"action": "failed", "processing": "failed"}, 10
+    )["items"]
+    with pytest.raises(ValueError, match="Action status"):
+        store.page(run["jobId"], {"action": "invalid"}, 10)
+    store.close()

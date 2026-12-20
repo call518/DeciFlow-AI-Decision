@@ -12,6 +12,8 @@ options, and number of decisions. JSONL uses the extracted content field as stat
 The examples below retain the system HTTP access workflow.
 
 
+Select the failed Action count to replace all filters with **Action Status → Failed**. Interrupted executions are included. Check the destination before retrying because delivery is uncertain. **Processing Status** filters classification separately.
+
 ## AI Analysis
 
 - Each result card has an **AI Analysis** button. Configure both `OPENAI_API_KEY` and the dedicated `OPENAI_ANALYSIS_MODEL` in DeciFlow's `.env`, then restart DeciFlow and refresh the browser. The model defaults to `gpt-5.6-terra`; an explicitly blank model disables analysis.

@@ -708,6 +708,19 @@ class SQLiteResultStore:
         if processing != "all":
             where.append("e.failed=?")
             params.append(int(processing == "failed"))
+        action = filters.get("action", "all")
+        if action not in ("all", "success", "failed", "interrupted", "none"):
+            raise ValueError("Invalid Action status filter.")
+        status = "json_extract(e.payload,'$.result.actionExecution.status')"
+        if action == "none":
+            where.append(f"{status} IS NULL")
+        elif action == "interrupted":
+            where.append(
+                "json_extract(e.payload,'$.result.actionExecution.interrupted')=1"
+            )
+        elif action != "all":
+            where.append(f"{status}=?")
+            params.append(action)
         review = filters.get("review", "all")
         if review != "all":
             if review not in {"needs-review", "no-review"}:

@@ -9,6 +9,8 @@
 - 기존 시스템 프로필은 category·urgency·ticket을 사용하며 사용자 프로필은 ID·선택지·항목 수를 지정합니다. JSONL은 추출한 본문 필드를 state로 전달합니다. 아래 예시는 기존 HTTP access 로그 흐름입니다.
 
 
+Action 실패 건수를 누르면 기존 필터를 지우고 **Action Status → Failed**를 적용합니다. 중단된 실행도 포함되므로 재시도 전에 대상 시스템에서 전달 여부를 확인하세요. 판정 성공·실패는 **Processing Status**에서 별도로 선택합니다.
+
 ## AI Analysis
 
 - 각 결과 카드에 **AI Analysis** 버튼이 있습니다. DeciFlow의 `.env`에 `OPENAI_API_KEY`와 전용 `OPENAI_ANALYSIS_MODEL`을 모두 지정한 뒤 DeciFlow를 재시작하고 브라우저를 새로고침하세요.

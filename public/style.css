@@ -1349,6 +1349,7 @@ footer {
 
 .count-success { color: #429665; }
 .count-failed { color: #9a443c; }
+.metric button.count-failed { padding: 0; border: 0; background: transparent; color: #9a443c; font: inherit; text-decoration: underline; }
 .count-total { color: #0057ff; }
 
 #reset-sources { width: auto; margin: 4px 0 0 8px; padding: 7px 10px; }

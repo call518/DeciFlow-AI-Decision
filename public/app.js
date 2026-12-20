@@ -3,7 +3,7 @@ import { readEvents } from './stream.js';
 const $ = id => document.getElementById(id);
 const runStateBadge=$('run-state');
 const routeOpeners = new Map();
-const resultFilterLabels={'processing-filter':'Processing Status','source-filter':'Source','host-filter':'Host','log-search':'Search Text','decision-filter':'Decision','review-filter':'Review Status'};
+const resultFilterLabels={'processing-filter':'Processing Status','action-filter':'Action Status','source-filter':'Source','host-filter':'Host','log-search':'Search Text','decision-filter':'Decision','review-filter':'Review Status'};
 let decisionFilterSelection='';
 let resultFilterSignature='';
 let resultFilterOptionsSignature='';
@@ -2393,7 +2393,9 @@ function hasOverviewFilters() {
 function matchesResultFilters(result, includeDecision=true) {
   const processing=$('processing-filter').value || 'all',review=$('review-filter').value || 'all';
   const source=$('source-filter').value || 'all',host=$('host-filter').value || 'all';
-  return (review==='all' || (review==='needs-review'?needsReview(result):!result.error && !needsReview(result)))
+  const action=$('action-filter').value || 'all', execution=result.actionExecution;
+  return (action==='all' || (action==='interrupted'?execution?.interrupted:(execution?.status ?? 'none')===action))
+    && (review==='all' || (review==='needs-review'?needsReview(result):!result.error && !needsReview(result)))
     && (processing==='all' || (processing==='failed'?Boolean(result.error):!result.error))
     && result.input.toLowerCase().includes($('log-search').value.toLowerCase())
     && (!includeDecision || matchesDecisionFilter(result))
@@ -2525,10 +2527,22 @@ function sourceHostDetails() {
   });
   return [...hosts].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ko'));
 }
-function appendOutcomeCounts(node,counts) {
+function showActionFailures() {
+  clearTimeout(resultSearchTimer);
+  for(const id of Object.keys(resultFilterLabels))$(id).value=id==='log-search'?'':'all';
+  $('action-filter').value='failed';
+  $('result-filter-type').value='action-filter';
+  return handleResultFilter();
+}
+function appendOutcomeCounts(node,counts,filterFailures=false) {
   counts.forEach((count,index)=>{
     if(index)node.append(element('span',' / '));
-    node.append(element('span',String(count),['count-success','count-failed','count-total'][index]));
+    if(index===1 && filterFailures){
+      const button=element('button',String(count),'count-failed');
+      button.type='button';button.title='Show All Failed Actions and Clear Other Filters';
+      button.setAttribute('aria-label',button.title);button.onclick=showActionFailures;
+      node.append(button);
+    }else node.append(element('span',String(count),['count-success','count-failed','count-total'][index]));
   });
 }
 function renderSourceHostsDetail(hosts=sourceHostDetails()) {
@@ -2660,7 +2674,7 @@ function render(updateList = true, incremental = false) {
     } else {
       const number = element('strong', label.endsWith('Success / Failed / Total') ? '' : String(value));
       if (label.endsWith('Success / Failed / Total')) {
-        appendOutcomeCounts(number,String(value).split(' / '));
+        appendOutcomeCounts(number,String(value).split(' / '),label.startsWith('Action ') && actionFailed>0);
       }
       number.title=String(value);metric.append(number);
     }
@@ -2680,9 +2694,10 @@ function render(updateList = true, incremental = false) {
   const search = $('log-search').value.toLowerCase();
   const source = $('source-filter').value || 'all';
   const host = $('host-filter').value || 'all';
-  const filterKey = JSON.stringify([review, processing, search, source, host, $('decision-filter').value]);
+  const action = $('action-filter').value || 'all';
+  const filterKey = JSON.stringify([review, processing, action, search, source, host, $('decision-filter').value]);
   let visible = order;
-  if (!pagedView && (review !== 'all' || processing !== 'all' || search || source !== 'all' || host !== 'all' || selectedDecisionFilter())) {
+  if (!pagedView && (review !== 'all' || action !== 'all' || processing !== 'all' || search || source !== 'all' || host !== 'all' || selectedDecisionFilter())) {
     if (!incremental || filteredResults?.order !== order || filteredResults.key !== filterKey) {
       filteredResults = {order, key: filterKey, cursor: 0, indices: []};
     }
@@ -3046,7 +3061,7 @@ function renderResultFilterMenu() {
   const selected=$('result-filter-type').value || 'log-search';
   $('result-filter-summary').textContent=resultFilterLabels[selected] || 'Search Text';
   if(!resultFilterCategories.size){
-    for(const id of ['log-search','decision-filter','processing-filter','source-filter','host-filter','review-filter']){
+    for(const id of ['log-search','decision-filter','processing-filter','action-filter','source-filter','host-filter','review-filter']){
       const button=element('button',`${resultFilterLabels[id]} ›`,'result-filter-category');button.type='button';
       button.setAttribute('data-filter-type',id);button.setAttribute('aria-controls','result-filter-options');
       button.onfocus=button.onmouseenter=button.onclick=()=>{$('result-filter-type').value=id;renderResultFilters();};
@@ -3123,6 +3138,7 @@ function handleResultFilter() {
   if (completed) render();
 }
 $('processing-filter').onchange=handleResultFilter;
+$('action-filter').onchange=handleResultFilter;
 $('review-filter').onchange=handleResultFilter;
 $('decision-filter').onchange=handleResultFilter;
 let resultSearchTimer;
@@ -3297,7 +3313,7 @@ $('results-settings-form').onsubmit=async event=>{
   }catch(error){handleMessage('results-settings-message',error.message,true);}
   finally{$('save-results-settings').disabled=false;}
 };
-const routeFilters={'review':'review-filter','processing':'processing-filter','host':'host-filter','source':'source-filter','search':'log-search','decisionValue':'decision-filter'};
+const routeFilters={'review':'review-filter','processing':'processing-filter','action':'action-filter','host':'host-filter','source':'source-filter','search':'log-search','decisionValue':'decision-filter'};
 function handleSyncRunRoute(poll=false) {
   if(poll && routeLocation()==='/')return;
   if(!globalThis.history?.pushState || !pagedView || pagedView.restoringRoute || currentView!=='main')return;
@@ -3334,7 +3350,7 @@ async function handleRefreshResults(reset=false,poll=false) {
   const revision=++view.revision;
   const held=poll && (page>0 || updatesPaused);
   const after=!reset && poll && !held ? view.sequence : null;
-  const body={processing:$('processing-filter').value || 'all',review:$('review-filter').value,
+  const body={action:$('action-filter').value || 'all',processing:$('processing-filter').value || 'all',review:$('review-filter').value,
     host:$('host-filter').value || 'all',source:$('source-filter').value || 'all',
     search:$('log-search').value,onlySummary:held};
   const decisionFilter=selectedDecisionFilter();
@@ -3426,7 +3442,7 @@ async function handlePagedProcessing(job) {
   pagedView={id:job.jobId,items:[],cursors:[null],sequence:0,through:null,hasNext:false,snapshotTotal:0,revision:0,restoringRoute:true};
   page=0;updatesPaused=false;results=[];completionOrder=[];pausedOrder=[];displayedOrder=[];
   statisticsResults=undefined;filteredResults=undefined;renderedRows.clear();renderedPage=null;
-  $('processing-filter').value='all';$('review-filter').value='all';$('source-filter').value='all';$('host-filter').value='all';$('log-search').value='';
+  $('action-filter').value='all';$('processing-filter').value='all';$('review-filter').value='all';$('source-filter').value='all';$('host-filter').value='all';$('log-search').value='';
   try{
     await handleLoadResultSettings();await handleRefreshResults(true);
     if(globalThis.history?.pushState && requestedRoute.includes('?'))await handleApplyRunRoute(requestedRoute);

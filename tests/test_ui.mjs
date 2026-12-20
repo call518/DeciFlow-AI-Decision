@@ -5395,3 +5395,17 @@ test('stale registry writes keep the source draft and original revision', async 
   assert.equal(nodes.get('source-message').textContent,'List changed');
   assert.equal(vm.runInContext('sourceFields.name.value',context),'My draft');
 });
+
+test('Action failure shortcut clears processing filters and includes interruptions',async()=>{
+  const item=assessmentFixture();
+  item.result.actionExecution={status:'failed',interrupted:true,name:'Test'};
+  const {nodes}=workspace([item,assessmentFixture(1,true)]);await runTask(nodes);
+  const processing=nodes.get('processing-filter');
+  processing.value='failed';processing.onchange();
+  nodes.get('summary').children[1].children[0].children[2].onclick();
+  assert.equal(processing.value,'all');
+  assert.deepEqual(logs(nodes),['log-0']);
+  const action=nodes.get('action-filter');
+  action.value='interrupted';action.onchange();assert.deepEqual(logs(nodes),['log-0']);
+  action.value='none';action.onchange();assert.deepEqual(logs(nodes),['log-1']);
+});
