@@ -177,6 +177,7 @@ class ResultRepository(Protocol):
     def pending(self, run_id: str, after: int) -> list[Result]: ...
     def action_checkpoint(self, run_id: str, result: Result, phase: str) -> None: ...
     def delete_task(self, task_id: str) -> None: ...
+    def latest_runs(self, identities: list[str]) -> dict[str, Result]: ...
     def history(
         self, task_id: str, limit: int, before: str = "", search: str = ""
     ) -> list[Result]: ...
@@ -348,6 +349,20 @@ class SQLiteResultStore:
             return [
                 {**json.loads(row["snapshot"]), "pagedResults": True} for row in rows
             ]
+
+    def latest_runs(self, identities: list[str]) -> dict[str, Result]:
+        """Read one indexed snapshot per Task in a single SQLite statement."""
+        with self.lock:
+            rows = self.connection.execute(
+                "SELECT task_id,snapshot FROM runs WHERE id IN ("
+                "SELECT (SELECT id FROM runs WHERE task_id=t.value "
+                "ORDER BY started_at DESC,id DESC LIMIT 1) FROM json_each(?) t)",
+                (json.dumps(identities),),
+            ).fetchall()
+        return {
+            row["task_id"]: {**json.loads(row["snapshot"]), "pagedResults": True}
+            for row in rows
+        }
 
     def save_snapshot(self, run_id: str, snapshot: Result) -> None:
         """Persist the execution state separately from result payloads."""

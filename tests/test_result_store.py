@@ -743,6 +743,11 @@ def test_history_search_and_paging_with_equal_start_times(tmp_path: Path) -> Non
         run["settings"]["model"] = "Target" if not i else "other"
         store.create(run["jobId"], run)
     task = "b" * 32
+    other = snapshot()
+    other["settings"]["taskId"] = "c" * 32
+    store.create(other["jobId"], other)
+    latest = store.latest_runs([task, "c" * 32, "d" * 32])
+    assert latest == {key: store.history(key, 1)[0] for key in (task, "c" * 32)}
     page = store.history(task, 50, search="2026-10-16")
     assert len(page) == 50
     older = store.history(task, 50, page[-1]["jobId"])

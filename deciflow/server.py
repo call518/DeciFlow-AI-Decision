@@ -1095,6 +1095,10 @@ async def handle_delete_check(request: Request) -> Response:
         return _json(400, {"error": str(error)})
 
 
+def _latest_runs(identities: list[str]) -> dict[str, Result]:
+    return open_result_store(get_data_directory()).latest_runs(identities)
+
+
 async def handle_tasks(request: Request) -> Response:
     """Manage Tasks and execute them only from trusted UI origins."""
     if not _allowed_origin(request):
@@ -1124,11 +1128,20 @@ async def handle_tasks(request: Request) -> Response:
                     JOBS.pop(job_id)
             SCHEDULER.due.pop(identity, None)
         tasks = []
-        for task in load_tasks():
-            active = active_task_job(task["id"])
-            runs = await anyio.to_thread.run_sync(
-                partial(task_runs, task["id"], limit=1)
+        registered = load_tasks()
+        latest = (
+            await anyio.to_thread.run_sync(
+                _latest_runs, [task["id"] for task in registered]
             )
+            if registered
+            else {}
+        )
+        active_jobs: dict[str, Job] = {}
+        for job in JOBS.values():
+            if job.settings.get("taskId") and not job.task.done():
+                active_jobs.setdefault(job.settings["taskId"], job)
+        for task in registered:
+            active = active_jobs.get(task["id"])
             pending = SCHEDULER.due.get(task["id"])
             upcoming = (
                 (
@@ -1142,7 +1155,7 @@ async def handle_tasks(request: Request) -> Response:
             tasks.append(
                 {
                     **task,
-                    "latestRun": runs[0] if runs else None,
+                    "latestRun": latest.get(task["id"]),
                     "activeRun": active.snapshot() if active else None,
                     "starting": task["id"] in TASK_STARTING,
                     "nextRunAt": upcoming.isoformat() if upcoming else None,
