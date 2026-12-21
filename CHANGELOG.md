@@ -4,6 +4,11 @@ Generated from Git history by `python scripts/generate_changelog.py`.
 Release dates use UTC. Each release lists non-merge commits that changed
 files other than CHANGELOG.md, ordered by UTC author time, newest first.
 
+## [0.8.5](https://github.com/call518/DeciFlow-AI-Decision/compare/0.8.4...0.8.5) - 2026-12-21
+
+- feat: replace native Ollama with an OpenAI-compatible AI provider and add a searchable model picker ([400877f](https://github.com/call518/DeciFlow-AI-Decision/commit/400877fe91f33c46cae36087a46029996db609b3))
+- feat: show skipped-data ratios and on-demand Realtime backlog ([1eb3fbc](https://github.com/call518/DeciFlow-AI-Decision/commit/1eb3fbc107a8341114498781a3fdd1ba0c9fa111))
+
 ## [0.8.4](https://github.com/call518/DeciFlow-AI-Decision/compare/0.8.3...0.8.4) - 2026-12-21
 
 - feat: add Realtime processing policies and fix per-file source filters ([5c699f9](https://github.com/call518/DeciFlow-AI-Decision/commit/5c699f90af643db5c9a2bf41b0362fa5025f8d13))
