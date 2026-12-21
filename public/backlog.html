@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title data-i18n="backlog.title">Processing Backlog</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="analysis-page">
+  <main class="ssh-trust-dialog analysis-window">
+    <header class="ssh-trust-header">
+      <h2 data-i18n="backlog.title">Processing Backlog</h2>
+      <div class="analysis-window-actions">
+        <button id="backlog-refresh" type="button" class="quiet" disabled data-i18n="backlog.checkAgain">Check Again</button>
+        <button id="backlog-close" type="button" class="quiet ssh-trust-close" aria-label="Close" data-i18n-aria-label="common.close">×</button>
+      </div>
+    </header>
+    <section class="ssh-trust-body result-details">
+      <p class="caption" data-i18n="backlog.description">Bytes between the last contiguous recorded result and the current end of each tracked file.</p>
+      <p id="backlog-status" role="status"></p>
+      <dl id="backlog-files" class="view-details"></dl>
+    </section>
+  </main>
+  <script src="/vendor/i18next/i18next-25.6.3.min.js"></script>
+  <script type="module" src="/backlog.js"></script>
+</body>
+</html>

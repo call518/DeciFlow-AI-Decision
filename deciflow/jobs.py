@@ -192,13 +192,22 @@ class Job:
             self.error = event["error"]
         if event["type"] == "result":
             self.counts["completed"] += 1
-            if "skippedBytes" in event["result"]:
-                self.counts["skippedBytes"] = (
-                    self.counts.get("skippedBytes", 0) + event["result"]["skippedBytes"]
+            result = event["result"]
+            if "skippedBytes" in result:
+                total = self.counts.get(
+                    "advancedBytes", None if "skippedBytes" in self.counts else 0
                 )
-            if event["result"].get("error"):
+                advanced = result.get("advancedBytes")
+                if total is not None and advanced is not None:
+                    self.counts["advancedBytes"] = total + advanced
+                else:
+                    self.counts.pop("advancedBytes", None)
+                self.counts["skippedBytes"] = (
+                    self.counts.get("skippedBytes", 0) + result["skippedBytes"]
+                )
+            if result.get("error"):
                 self.counts["failed"] += 1
-            if event["result"].get("actionExecution", {}).get("status") == "failed":
+            if result.get("actionExecution", {}).get("status") == "failed":
                 self.counts["actionFailed"] += 1
         if event["type"] == "done" and self.state != "running":
             self.finished_at = datetime.now(UTC).isoformat()

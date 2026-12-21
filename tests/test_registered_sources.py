@@ -5,6 +5,7 @@ import json
 import os
 from collections.abc import AsyncIterator
 from contextlib import aclosing
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -15,11 +16,35 @@ import httpx
 import pytest
 
 from deciflow import remote_sources, server
+from deciflow.backlog import measure_backlog
 from deciflow.classifier import Result
 from deciflow.source_registry import load_sources, save_sources, source_pattern
 from deciflow.source_settings import parse_source_settings, resolve_configured_sources
 from deciflow.ssh_hosts import get_hosts_directory, save_host
 from deciflow.ssh_keys import add_key
+
+
+@pytest.mark.anyio
+async def test_backlog_remote_file(ssh_source: Result) -> None:
+    root = ssh_source["root"] / "logs"
+    root.mkdir()
+    path = root / "access.log"
+    path.write_bytes(b"before\nqueued\n")
+    source = source_pattern({**ssh_source, "path": "/logs/access.log"})
+    cursor = {
+        "generation": "file",
+        "offset": 14,
+        "completedOffset": 7,
+        "prefixBytes": 7,
+        "prefix": sha256(b"before\n").hexdigest(),
+    }
+    assert await measure_backlog({source: cursor}, [ssh_source]) == [
+        {"source": source, "bytes": 7}
+    ]
+    path.write_bytes(b"entirely different file\n")
+    assert await measure_backlog({source: cursor}, [ssh_source]) == [
+        {"source": source, "bytes": None, "reason": "changed"}
+    ]
 
 
 @pytest.fixture
@@ -741,6 +766,7 @@ async def test_latest_sftp_multiple_files(
         second = await anext(records)
         assert {first["input"], second["input"]} == {"가\n나", "x\ny"}
         assert first["skippedBytes"] == second["skippedBytes"] == 5
+        assert {first["advancedBytes"], second["advancedBytes"]} == {9, 13}
         with a.open("a") as f:
             f.write(" end\n")
         assert (await anext(records))["input"] == "partial end"

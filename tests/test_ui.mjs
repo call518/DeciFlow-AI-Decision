@@ -269,7 +269,17 @@ test('Realtime policy is saved, shown for the frozen run and excluded from Batch
   vm.runInContext("renderResultContext('Run','2026-10-20T00:00:00Z','test',{mode:'realtime',processingPolicy:'latest'},{skippedBytes:2048})",context);
   const info=nodes.get('result-context').children[2].children;
   assert.equal(info[2].textContent,'Latest Only');
-  assert.match(info[3].textContent,/2,048 B/);
+  assert.equal(info[3].textContent,'Skipped Data · 2,048 B');
+  vm.runInContext("renderResultContext('Run','2026-10-20T00:00:00Z','test',{mode:'realtime',processingPolicy:'latest'},{skippedBytes:2048,advancedBytes:8192})",context);
+  assert.equal(nodes.get('result-context').children[2].children[3].textContent,'Skipped Data · 2,048 B (25.0%)');
+  let popup;
+  context.open=(...args)=>{popup=args;};
+  vm.runInContext("renderResultContext('Run','2026-10-20T00:00:00Z','test',{mode:'realtime',processingPolicy:'all'},{},'paused')",context);
+  const checkBacklog=nodes.get('result-context').children[2].children[3];
+  assert.equal(checkBacklog.textContent,'Check Backlog');
+  checkBacklog.onclick();
+  assert.equal(popup[0],'/backlog.html?run=test');
+  assert.match(popup[2],/popup=yes/);
   await vm.runInContext("handleEditTask({id:'test',sources:[],mode:'realtime',processingPolicy:'latest'})",context);
   assert.equal(policy.value,'latest');
   mode.value='batch';mode.onchange();

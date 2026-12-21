@@ -807,6 +807,59 @@ async def test_processing_policy_validation(task_setup: Result) -> None:
     assert save_task({**task, "mode": "realtime"})["processingPolicy"] == "all"
 
 
+async def test_backlog_waits_for_earlier_parallel_result(
+    task_setup: Result, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECISION_ENGINE", "laya")
+    monkeypatch.setenv("LAYA_CONCURRENCY", "2")
+    release = asyncio.Event()
+
+    async def classify(text: str, *args: object) -> Result:
+        if text == "first":
+            await release.wait()
+        return {"category": "normal", "review": False}
+
+    monkeypatch.setattr(server, "classify_log", classify)
+    task = save_task({**task_setup["task"], "mode": "realtime"})
+    job = JOBS[(await server.launch_task(task, "manual"))["jobId"]]
+    path = task_setup["path"]
+    async with (
+        asyncio.timeout(8),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=server.app),
+            base_url="http://localhost",
+            headers={"Origin": "http://localhost"},
+        ) as client,
+    ):
+        url = f"/api/jobs/{job.id}/backlog"
+        assert (
+            await client.post(url, headers={"Origin": "http://other.test"})
+        ).status_code == 403
+        while not job.store.checkpoints(job.id):
+            await asyncio.sleep(0.02)
+        with path.open("a") as file:
+            file.write("first\nsecond\n")
+        while job.counts["completed"] != 1:
+            await asyncio.sleep(0.02)
+        assert (await client.post(url)).json()["files"] == [
+            {"source": str(path), "bytes": 13}
+        ]
+        release.set()
+        while job.counts["completed"] != 2:
+            await asyncio.sleep(0.02)
+        await job.pause()
+        assert (await client.post(url)).json()["files"] == [
+            {"source": str(path), "bytes": 0}
+        ]
+        path.rename(path.with_suffix(".old"))
+        path.write_text("replacement\n")
+        assert (await client.post(url)).json()["files"] == [
+            {"source": str(path), "bytes": None, "reason": "changed"}
+        ]
+        await job.stop()
+        assert (await client.post(url)).status_code == 409
+
+
 @pytest.mark.parametrize("engine", ["laya", "jev"])
 async def test_latest_policy_pause_and_skip(
     task_setup: Result, monkeypatch: pytest.MonkeyPatch, engine: str
@@ -843,9 +896,9 @@ async def test_latest_policy_pause_and_skip(
         await asyncio.sleep(0.35)
         assert calls == ["five"]
         await job.stop()
-        assert task_runs(task["id"])[0]["counts"]["skippedBytes"] == len(
-            b"three\nfour\n"
-        )
+        counts = task_runs(task["id"])[0]["counts"]
+        assert counts["skippedBytes"] == len(b"three\nfour\n")
+        assert counts["advancedBytes"] == len(b"three\nfour\nfive\n")
 
 
 async def test_latest_refreshes_after_both_slots_are_busy(
@@ -899,4 +952,6 @@ async def test_latest_refreshes_after_both_slots_are_busy(
     export = response.json()
     assert export["processingPolicy"] == "latest"
     assert export["runSkippedBytes"] == 12
+    assert export["runAdvancedBytes"] == 24
+    assert [row["advancedBytes"] for row in export["results"]] == [4, 4, 16]
     assert sum(row["skippedBytes"] for row in export["results"]) == 12

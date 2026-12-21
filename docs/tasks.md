@@ -184,8 +184,10 @@ In **Tasks → Add Task / Edit → Mode → Realtime**, choose **Processing Poli
 - With a limit of five and 100 new lines, Latest Only selects lines 96–100 in order. With two new lines, it submits only those two after about one second of inactivity plus polling delay. With no new lines, it waits. JSONL selects one complete record.
 - A fresh run starts at the end of existing files. Latest Only ignores incomplete lines at startup and rotation. Observed line numbers count selected lines. Use Process All when a brief incident must not be intentionally skipped.
 - Resume applies the same policy to the backlog. Restart recovery replays already reserved work before reading newer data. Changing the Task does not change an existing run.
-- **Skipped Data** sums byte ranges intentionally skipped for stored results. It excludes pre-run content and unmeasured losses during rotation or disconnection. Details show each chunk's `skippedBytes`. JSON exports include `processingPolicy` and, for Latest Only, `runSkippedBytes` for the whole run.
+- **Skipped Data** shows the skipped byte total and its percentage of the byte range covered by stored results. The denominator includes selected and skipped data. It excludes pre-run content, data beyond the latest recorded position, and unmeasured losses during rotation or disconnection. The percentage appears when the full denominator is available and greater than zero.
+- Result JSON records each chunk's `skippedBytes` and `advancedBytes`. Latest Only exports include the run totals `runSkippedBytes` and `runAdvancedBytes`.
 - The Task API accepts `processingPolicy` values `all` (default) and `latest` for Realtime.
+- In an active **Process All** run, click **Check Backlog** in **Classification Results** to open a snapshot of pending bytes per tracked local or SSH file. It uses the most recent contiguous saved position, including saved failures. Only opening the popup or choosing **Check Again** triggers a check. Files that cannot be compared show a reason.
 
 ## Pause And Resume
 

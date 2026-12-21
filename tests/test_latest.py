@@ -43,7 +43,9 @@ async def test_latest_jsonl_new_only() -> None:
     row = await state.select(read, len(data))
     assert row and row["input"] == "two"
     assert row["skippedBytes"] == len(b' end\n{"message":"one"}\n')
+    assert row["advancedBytes"] == len(data) - len(b"partial")
     assert await state.select(read, len(data)) is None
     data += b"invalid\n"
     row = await state.select(read, len(data))
     assert row and row["error"]
+    assert row["advancedBytes"] == len(b"invalid\n")

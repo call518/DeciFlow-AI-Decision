@@ -544,6 +544,7 @@ async def run_action(action: Result, payload: Result) -> Result:
                         "_checkpoint",
                         "_recoveredResult",
                         "_actionPhase",
+                        "_backlogStart",
                     }
                 },
             )

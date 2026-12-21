@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import aclosing
 from hashlib import sha256
 from time import monotonic
+from uuid import uuid4
 
 import asyncssh
 from asyncssh.constants import (
@@ -96,6 +97,7 @@ async def _lines(
     control = EXECUTION_CONTROL.get()
     saved = control.cursors.get(uri) if control else None
     line_position = 0
+    generation = uuid4().hex
 
     def cursor() -> Result:
         return {
@@ -103,6 +105,7 @@ async def _lines(
             "line": line_number,
             "prefix": sha256(prefix).hexdigest(),
             "prefixBytes": len(prefix),
+            **({"generation": generation} if live else {}),
         }
 
     def metadata() -> Result:
@@ -143,6 +146,7 @@ async def _lines(
                     )
                     if saved:
                         position, line_number = int(saved["offset"]), int(saved["line"])
+                        generation = saved.get("generation", generation)
                         prefix = await file.read(saved["prefixBytes"], offset=0)
                         if (
                             size < position
@@ -181,6 +185,7 @@ async def _lines(
                         }
                     position, line_number, pending, prefix = 0, 0, b"", b""
                     line_position = 0
+                    generation = uuid4().hex
                 assert position is not None
                 while chunk := await file.read(65536, offset=position):
                     position += len(chunk)

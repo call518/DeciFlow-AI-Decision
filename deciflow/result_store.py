@@ -178,6 +178,7 @@ class ResultRepository(Protocol):
     def recoverable_runs(self) -> list[Result]: ...
     def checkpoint(self, run_id: str, source: str, cursor: Result) -> None: ...
     def checkpoints(self, run_id: str) -> dict[str, Result]: ...
+    def backlog_positions(self, run_id: str) -> dict[str, Result]: ...
     def enqueue(self, run_id: str, record: Result) -> Result: ...
     def pending(self, run_id: str, after: int) -> list[Result]: ...
     def action_checkpoint(self, run_id: str, result: Result, phase: str) -> None: ...
@@ -491,6 +492,7 @@ class SQLiteResultStore:
                             "_checkpoint",
                             "_recoveredResult",
                             "_actionPhase",
+                            "_backlogStart",
                         }
                     },
                 }
@@ -542,16 +544,58 @@ class SQLiteResultStore:
         """Atomically retain an input and advance its source cursor before inference."""
         item = {key: value for key, value in record.items() if key != "_checkpoint"}
         with self.transaction() as connection:
+            cursor = record.get("_checkpoint")
+            if cursor and "generation" in cursor:
+                row = connection.execute(
+                    "SELECT payload FROM source_checkpoints WHERE run_id=? AND source=?",
+                    (run_id, record["source"]),
+                ).fetchone()
+                previous = json.loads(row[0]) if row else {}
+                start = (
+                    previous["offset"]
+                    if previous.get("generation") == cursor["generation"]
+                    else 0
+                )
+                item["_backlogStart"] = [cursor["generation"], start]
             row = connection.execute(
                 "INSERT INTO pending_work(run_id,payload) VALUES(?,?)",
                 (run_id, json.dumps(self._pack(connection, run_id, item))),
             )
-            if cursor := record.get("_checkpoint"):
+            if cursor:
                 connection.execute(
                     "INSERT OR REPLACE INTO source_checkpoints VALUES(?,?,?)",
                     (run_id, record["source"], json.dumps(cursor)),
                 )
             return {**item, "_workId": row.lastrowid}
+
+    def backlog_positions(self, run_id: str) -> dict[str, Result]:
+        """Read source cursors and unfinished work from one database snapshot."""
+        with self.reader() as connection:
+            connection.execute("BEGIN")
+            positions = {
+                row[0]: json.loads(row[1])
+                for row in connection.execute(
+                    "SELECT source,payload FROM source_checkpoints WHERE run_id=?",
+                    (run_id,),
+                )
+            }
+            for cursor in positions.values():
+                cursor["completedOffset"] = cursor["offset"]
+            for source, start in connection.execute(
+                """SELECT json_extract(payload,'$.source'),
+                          json_extract(payload,'$._backlogStart')
+                   FROM pending_work WHERE run_id=?""",
+                (run_id,),
+            ):
+                if source not in positions:
+                    continue
+                cursor = positions[source]
+                generation, offset = json.loads(start) if start else (None, None)
+                if not generation or generation != cursor.get("generation"):
+                    cursor["completedOffset"] = None
+                elif cursor["completedOffset"] is not None:
+                    cursor["completedOffset"] = min(cursor["completedOffset"], offset)
+            return positions
 
     def pending(self, run_id: str, after: int) -> list[Result]:
         """Read a bounded page of unfinished records, including uncertain Actions."""

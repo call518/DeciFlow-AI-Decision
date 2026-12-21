@@ -30,6 +30,22 @@
     "standardLibrary": "Standard library",
     "thisActionAndItsManagedScriptAnd": "This Action and its managed script and environment will be deleted when you save changes."
   },
+  "backlog": {
+    "title": "Processing Backlog",
+    "check": "Check Backlog",
+    "checkAgain": "Check Again",
+    "description": "Bytes between the last contiguous recorded result and the current end of each tracked file.",
+    "checking": "Checking files…",
+    "checkedAt": "Check started at {{time}}",
+    "noFiles": "No files have been tracked yet.",
+    "inactive": "Backlog is available for active Process All Realtime runs.",
+    "pending": "{{size}} pending",
+    "unavailable": "Unavailable · {{reason}}",
+    "position": "A comparable processing position is unavailable.",
+    "changed": "The file changed or its size could not be verified.",
+    "unreachable": "The file or SSH host could not be reached.",
+    "failed": "Could not check processing backlog."
+  },
   "analysis": {
     "aiAnalysisDeciFlow": "AI Analysis · DeciFlow",
     "aiAnalysisFailedHTTP": "AI Analysis failed (HTTP {{status}}).",

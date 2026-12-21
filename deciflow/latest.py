@@ -132,7 +132,12 @@ class LatestFile:
         if self.control and not self.control.ready.is_set():
             return None
         self.cursor = cursor
-        return {**record, "skippedBytes": skipped, "_checkpoint": cursor}
+        return {
+            **record,
+            "skippedBytes": skipped,
+            "advancedBytes": cursor["offset"] - start,
+            "_checkpoint": cursor,
+        }
 
 
 async def follow_latest(

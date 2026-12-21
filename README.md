@@ -184,7 +184,7 @@ requires a vision model.
 - Wildcards select matching files, not just text logs. Binary/compressed files and
   both active and rotated copies can cause failures or duplicate analysis. Local
   read/UTF-8 failures stop the run; SSH reader failures are recorded per Source/Host.
-- [Realtime processing policy](docs/tasks.md#realtime-processing-policy) defaults to **Process All**. **Latest Only** selects the newest complete chunk per file and skips older pending events without decisions or Actions. Rapid rotation and copy-truncate/regrowth can lose events in either mode.
+- [Realtime processing policy](docs/tasks.md#realtime-processing-policy) defaults to **Process All**. **Latest Only** selects the newest complete chunk per file and reports skipped bytes and their share of the covered data. Skipped events receive no decisions or Actions. Rapid rotation and copy-truncate/regrowth can lose events in either mode.
 - Higher client concurrency does not guarantee greater inference throughput.
   Engine capacity and admission limits apply.
 - Laya receives inputs on your selected server; Jev sends them to TypeSafe and

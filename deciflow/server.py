@@ -44,6 +44,7 @@ from deciflow.actions import (
     use_actions,
 )
 from deciflow.app_settings import load_settings, save_settings
+from deciflow.backlog import measure_backlog
 from deciflow.chunks import chunk_input
 from deciflow.classifier import (
     EXECUTION_CONTROL,
@@ -153,6 +154,8 @@ ASSETS = {
     "/stream.js": ("stream.js", "text/javascript"),
     "/analysis.html": ("analysis.html", "text/html"),
     "/analysis.js": ("analysis.js", "text/javascript"),
+    "/backlog.html": ("backlog.html", "text/html"),
+    "/backlog.js": ("backlog.js", "text/javascript"),
     "/vendor/prism/prism-python-1.30.0.min.js": (
         "vendor/prism/prism-python-1.30.0.min.js",
         "text/javascript",
@@ -1767,6 +1770,30 @@ async def handle_configuration(request: Request) -> Response:
         return _json(400, {"error": str(error)})
 
 
+async def handle_backlog(request: Request) -> Response:
+    """Check current file sizes for an active Process All Realtime run."""
+    if not _allowed_origin(request):
+        return _json(403, {"error": "Only same-origin requests are allowed."})
+    job = JOBS.get(request.path_params["job_id"])
+    if (
+        not job
+        or not job.persistent
+        or job.state not in {"running", "pausing", "paused"}
+        or job.settings["mode"] != "realtime"
+        or job.settings.get("processingPolicy", "all") != "all"
+    ):
+        return _json(
+            409,
+            {
+                "error": "Backlog is only available for active Process All Realtime runs."
+            },
+        )
+    positions = await anyio.to_thread.run_sync(job.store.backlog_positions, job.id)
+    checked_at = datetime.now(UTC).isoformat()
+    rows = await measure_backlog(positions, job.settings["sources"])
+    return _json(200, {"checkedAt": checked_at, "files": rows})
+
+
 async def handle_result_analysis(request: Request) -> Response:
     """Preview a saved result or analyze it only on an explicit POST request."""
     if not _allowed_origin(request):
@@ -1872,6 +1899,9 @@ async def handle_result_page(request: Request) -> Response:
                 if metadata["processingPolicy"] == "latest":
                     metadata["runSkippedBytes"] = snapshot["counts"].get(
                         "skippedBytes", 0
+                    )
+                    metadata["runAdvancedBytes"] = snapshot["counts"].get(
+                        "advancedBytes"
                     )
             if reviewed_only:
                 metadata["exportScope"] = "reviewed-changes"
@@ -2118,6 +2148,7 @@ app = Starlette(
         Route("/api/settings", handle_settings, methods=["POST", "PUT"]),
         Route("/api/jobs/{job_id}/results", handle_result_page, methods=["POST"]),
         Route("/api/jobs/{job_id}/analysis", handle_result_analysis, methods=["POST"]),
+        Route("/api/jobs/{job_id}/backlog", handle_backlog, methods=["POST"]),
         Route("/api/jobs/{job_id}/review", handle_result_page, methods=["POST"]),
         Route(
             "/api/jobs/{job_id}/export-reviewed", handle_result_page, methods=["POST"]

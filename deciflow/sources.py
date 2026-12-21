@@ -9,6 +9,7 @@ from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from typing import BinaryIO
+from uuid import uuid4
 
 import anyio
 
@@ -101,6 +102,11 @@ async def follow_file(
     )
     offset = 0
     line_number = 0
+    generation = ""
+
+    def live_cursor(handle: BinaryIO, end: int, line: int) -> Result:
+        return {**_file_cursor(handle, end, line), "generation": generation}
+
     try:
         while True:
             if removed is not None and removed.is_set() and file is None:
@@ -118,14 +124,16 @@ async def follow_file(
                     file.seek(0, os.SEEK_END)
                     initialized = True
                 line_number = 0
+                generation = uuid4().hex
                 if saved:
                     _restore_file_cursor(file, saved)
                     line_number = saved["line"]
+                    generation = saved.get("generation", generation)
                     saved = None
                 offset = file.tell()
                 if control and control.checkpoint:
                     await control.checkpoint(
-                        str(path), _file_cursor(file, offset, line_number)
+                        str(path), live_cursor(file, offset, line_number)
                     )
             chunk = await anyio.to_thread.run_sync(file.read, 65536)
             if chunk:
@@ -140,7 +148,7 @@ async def follow_file(
                             "source": str(path),
                             "line": line_number,
                             **(
-                                {"_checkpoint": _file_cursor(file, offset, line_number)}
+                                {"_checkpoint": live_cursor(file, offset, line_number)}
                                 if control and control.checkpoint
                                 else {}
                             ),
@@ -155,7 +163,7 @@ async def follow_file(
                         "incomplete": True,
                         **(
                             {
-                                "_checkpoint": _file_cursor(
+                                "_checkpoint": live_cursor(
                                     file, offset + len(pending), line_number + 1
                                 )
                             }
@@ -181,7 +189,7 @@ async def follow_file(
                         "incomplete": True,
                         **(
                             {
-                                "_checkpoint": _file_cursor(
+                                "_checkpoint": live_cursor(
                                     file, offset + len(pending), line_number + 1
                                 )
                             }

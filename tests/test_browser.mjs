@@ -17,7 +17,8 @@ const task = {
 };
 const run = {
   jobId: '3'.repeat(32), state: 'completed', pagedResults: true, startedAt: '2026-01-01T00:00:00Z',
-  settings: { engine: 'laya', model: 'english', taskId: task.id, trigger: 'manual', mode: 'batch' },
+  settings: { engine: 'laya', model: 'english', taskId: task.id, trigger: 'manual', mode: 'realtime', processingPolicy: 'latest' },
+  counts: { skippedBytes: 37971, advancedBytes: 100000 },
 };
 const result = {
   input: 'long-input'.repeat(50), source: source.path, elapsedMs: 10,
@@ -26,6 +27,8 @@ const result = {
 };
 const failed = { ...result, input:result.input+'\nframe\nnext', eventCount:2, eventLineCounts:[2,1], actionExecution: { name: 'Mock', status: 'failed', elapsedMs: 1, error: 'Test failure' } };
 let polls = 0;
+let backlogChecks = 0;
+let showActiveProcessAll = false;
 const analysisRequests = [];
 let settingsWrites = 0;
 const probes=[];
@@ -45,6 +48,13 @@ const api = {
   'ssh-hosts': { hosts: [] }, 'ssh-keys': { keys: [] }, settings: { resultsPerPage: 30 },
 };
 function respond(path, query, body) {
+  if (path === 'jobs/' + run.jobId + '/backlog') {
+    backlogChecks++;
+    return { checkedAt: '2026-01-01T00:00:00Z', files: [
+      { source: source.path, bytes: 2048 },
+      { source: '/rotated.log', bytes: null, reason: 'changed' },
+    ] };
+  }
   if(path==='criteria/samples')return {files:[source.path,'/second.log'],sampleFiles:Array.from({length:100},(_,i)=>i%2),samples:Array.from({length:100},(_,i)=>'sample-'+i)};
   if(path==='criteria/generate'){
     generationRequests.push(body);
@@ -87,7 +97,10 @@ function respond(path, query, body) {
     const items = [{ sequence: 2, result: failed }, { sequence: 1, result }];
     const summary = { total: 2, failed: 0, review: 0, truncated: 0, actionSuccess: 0, actionFailed: 1,
       hosts: {}, sources: {}, decisionGroups: {}, processingMs: 20, processingPercentiles: { medianMs: 10, p95Ms: 10, p99Ms: 10 } };
-    return { snapshot: run, sequence: 2, summary, limit: 30, hasNext: false,
+    const snapshot = showActiveProcessAll
+      ? { ...run, state: 'paused', settings: { ...run.settings, processingPolicy: 'all' } }
+      : run;
+    return { snapshot, sequence: 2, summary, limit: 30, hasNext: false,
       items: body.action === 'failed' ? items.slice(0, 1) : items };
   }
   return Object.hasOwn(api, path) ? api[path] : undefined;
@@ -311,6 +324,7 @@ async function exercise(command, origin, language) {
   await check('document.querySelector(".run-history .completed")');
   await click('.run-history a', korean?'결과 보기':'View Results');
   await check('document.querySelectorAll("article.result").length === 2');
+  await check(`document.querySelector('#result-context').textContent.includes('${korean?'건너뛴 데이터':'Skipped Data'} · 37,971 B (38.0%)')`);
   await click('.metric button.count-failed');
   await check('document.querySelectorAll("article.result").length === 1 && document.querySelector(".action-error-details")');
   assert.equal(await evaluate('document.querySelector(".result-details").open'),korean);
@@ -321,6 +335,10 @@ async function exercise(command, origin, language) {
   await click('.review-decisions summary');
   for (const width of [1440, 390, 320]) {
     await resize(width);
+    assert.ok(await evaluate(`(() => {
+      const metric = document.querySelector('#result-context .connection-warning');
+      return metric.offsetWidth && metric.getBoundingClientRect().right <= innerWidth;
+    })()`), 'Skipped Data overflow at ' + width);
     assert.ok(await evaluate(`['.result-source', '.original-input .log', '.review-actions'].every(selector => {
       const el = document.querySelector(selector);
       return el.offsetWidth && el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth;
@@ -335,6 +353,28 @@ async function exercise(command, origin, language) {
   await click('.review-agree');
   await check(`document.querySelector(".review-actions .caption")?.textContent.includes("${korean?'동의':'Agreed'}") && document.querySelector(".review-agree").disabled`);
   assert.deepEqual(await evaluate('[...document.querySelectorAll(".original-input .log")].map(el=>el.textContent)'), [result.input+'\nframe','next']);
+  const checkCount = backlogChecks;
+  showActiveProcessAll = true;
+  await click('.metric button.count-failed');
+  await check('document.querySelector("#result-context .result-compact-button")?.offsetHeight');
+  for (const width of [1440, 320]) {
+    await resize(width);
+    assert.ok(await evaluate(`(() => {
+      const backlog = document.querySelector('#result-context .result-compact-button');
+      const analysis = document.querySelector('article.result .result-analysis');
+      return backlog.offsetHeight === analysis.offsetHeight &&
+        backlog.getBoundingClientRect().right <= innerWidth;
+    })()`), 'Compact result button size at ' + width);
+  }
+  assert.equal(backlogChecks, checkCount);
+  showActiveProcessAll = false;
+  await command('Page.navigate', {url: origin + '/backlog.html?run=' + run.jobId});
+  await check(`document.querySelector('#backlog-files dd')?.textContent === "${korean?'2 KiB 대기':'2 KiB pending'}"`);
+  assert.equal(backlogChecks, checkCount + 1);
+  await resize(320);
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("#backlog-files dt")].every(el=>el.scrollWidth<=el.clientWidth)'));
+  await click('#backlog-refresh');
+  await until(() => backlogChecks === checkCount + 2, 'explicit backlog refresh');
   await command('Page.navigate', {url: origin + '/analysis.html?run=' + run.jobId + '&result=2'});
   await check('document.querySelector("#analysis-content")?.textContent === "Test analysis"');
   assert.equal(await evaluate('document.querySelector("h2").textContent'), korean?'AI 분석':'AI Analysis');

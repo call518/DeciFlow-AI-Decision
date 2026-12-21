@@ -2786,16 +2786,19 @@ function processingPercentiles(stats) {
   stats.processingPercentiles={minMs:values[0],maxMs:values[1],medianMs:(values[2]+values[3])/2,p95Ms:values[4],p99Ms:values[5]};
   return stats.processingPercentiles;
 }
-function handleOpenAnalysis(run,sequence) {
+function openResultPopup(url) {
   const availableWidth=globalThis.screen?.availWidth || 1104,availableHeight=globalThis.screen?.availHeight || 900;
   const width=Math.min(1040,Math.max(320,availableWidth-64)),height=Math.min(820,Math.max(300,availableHeight-80));
   const left=(globalThis.screen?.availLeft || 0)+Math.round((availableWidth-width)/2);
   const top=(globalThis.screen?.availTop || 0)+Math.round((availableHeight-height)/2);
+  return globalThis.open(url,'_blank',`popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,noopener`);
+}
+function handleOpenAnalysis(run,sequence) {
   const destination=encodeURIComponent(JSON.stringify(analysisConfiguration));
-  return globalThis.open(`/analysis.html?run=${encodeURIComponent(run)}&result=${sequence}#${destination}`,'_blank',`popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,noopener`);
+  return openResultPopup(`/analysis.html?run=${encodeURIComponent(run)}&result=${sequence}#${destination}`);
 }
 function renderAnalysisButton(result) {
-  const button=element('button',t('common.aiAnalysis'),'quiet result-analysis');button.type='button';
+  const button=element('button',t('common.aiAnalysis'),'quiet result-compact-button result-analysis');button.type='button';
   const sequence=resultCursors.get(result),run=activeJobId;
   button.disabled=!analysisConfiguration.available || !run || !sequence || Boolean(result.error) || !result.input?.trim();
   button.title=!analysisConfiguration.available?t('results.analysisUnavailable'):button.disabled?t('results.availableForSavedCompletedDecisionsWithInput'):[analysisConfiguration.provider,analysisConfiguration.model,analysisConfiguration.endpoint,analysisConfiguration.provider==='Ollama'?t('ai.local'):t('ai.charges')].join(' · ');
@@ -3066,7 +3069,7 @@ async function handleRestoreJob() {
 function runEngineMetadata(settings = {}) {
   return {engine: {laya: 'Laya', jev: 'Jev'}[settings.engine] || settings.engine || t('results.notRecorded'), model: settings.model || t('results.notRecorded')};
 }
-function renderResultContext(name,startedAt,id,settings = {},counts = {}) {
+function renderResultContext(name,startedAt,id,settings = {},counts = {},state = '') {
   const title=element('strong',name,'result-task-name');
   const metadata=runEngineMetadata(settings);
   const details=element('span','', 'run-engine-context');
@@ -3075,7 +3078,15 @@ function renderResultContext(name,startedAt,id,settings = {},counts = {}) {
     details.append(element('span',processingPolicyLabel(settings),'run-engine-details'));
     if(settings.processingPolicy==='latest'){
       const bytes=counts.skippedBytes ?? 0;
-      details.append(element('span',t('tasks.skippedData')+' · '+bytes.toLocaleString(language)+' B',bytes?'connection-warning':'caption'));
+      const percent=counts.advancedBytes>0
+        ? ' ('+(bytes/counts.advancedBytes).toLocaleString(language,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1})+')'
+        : '';
+      details.append(element('span',t('tasks.skippedData')+' · '+bytes.toLocaleString(language)+' B'+percent,bytes?'connection-warning':'caption'));
+    } else if (['running','pausing','paused'].includes(state)) {
+      const button=element('button',t('backlog.check'),'quiet result-compact-button');
+      button.type='button';
+      button.onclick=()=>openResultPopup(`/backlog.html?run=${encodeURIComponent(id)}`);
+      details.append(button);
     }
   }
   $('result-context').replaceChildren(title,element('span',t('results.startedUTCRun', { startedAt: taskTime(startedAt), runId: id })),details);
@@ -3714,7 +3725,7 @@ async function handleRefreshResults(reset=false,poll=false) {
     if(page===0)view.through=data.sequence;
     if(page===0)view.snapshotTotal=completed;
   }
-  renderResultContext(snapshot.settings.taskName || t('results.taskExecution'),snapshot.startedAt,view.id,snapshot.settings,snapshot.counts);
+  renderResultContext(snapshot.settings.taskName || t('results.taskExecution'),snapshot.startedAt,view.id,snapshot.settings,snapshot.counts,snapshot.state);
   handleRunProgress(activeJobState,snapshot.settings.mode);
   render(false,true);handleSyncRunRoute(poll);
 }
