@@ -35,13 +35,14 @@ const probes=[];
 let pendingStatus;
 const generationRequests=[];
 const defaults=Object.fromEntries(['CRITERIA','ANALYSIS'].flatMap(feature=>Object.entries({
-  PROVIDER:'OpenAI',OPENAI_MODEL:'test-model',OLLAMA_MODEL:'',OLLAMA_ENDPOINT:'http://127.0.0.1:11434',TIMEOUT:'600'
+  PROVIDER:'OpenAI',OPENAI_MODEL:'test-model',OPENAI_ALIAS:'OpenAI',COMPATIBLE_MODEL:'',COMPATIBLE_ALIAS:'',COMPATIBLE_ENDPOINT:'http://host.docker.internal:11434/v1',TIMEOUT:'600'
 }).map(([key,value])=>[feature+'_'+key,value])));
 const api = {
   status: { host: { hostname: 'Test', os: 'Linux', addresses: ['127.0.0.1'] }, engine: 'laya', model: 'english', configured: true, profiles: { [profile.id]: profile.label } },
   'reset/status': {dataDirectory: '/test'},
   configuration: { ai:{...defaults},openaiEndpoint:'https://api.openai.com/v1',
-    ollamaEndpoints:['http://127.0.0.1:11434','http://host.docker.internal:11434'],fields: [{key:'DECISION_ENGINE', group:'Engine', label:'Decision Engine', value:'laya', fallback:'laya', options:['laya','jev'], source:'Default'},
+    compatibleDefault:'http://host.docker.internal:11434/v1',compatibleKeys:{},
+    fields: [{key:'DECISION_ENGINE', group:'Engine', label:'Decision Engine', value:'laya', fallback:'laya', options:['laya','jev'], source:'Default'},
     {key:'LAYA_CONCURRENCY', group:'Laya', label:'Concurrent Requests', value:'4', fallback:'4', source:'Default'}], overrides:{}, credentials:{}, environment:[] },
   'engine-health': { engine: 'laya', connection: 'connected' },
   actions: { actions: [] }, sources: { sources: [source] }, criteria: { profiles: { [profile.id]: profile } },
@@ -62,6 +63,7 @@ function respond(path, query, body) {
   }
   if(path==='ai/probe'){
     probes.push(body);
+    if(body.provider==='OpenAI')return {models:Array.from({length:95},(_,i)=>'official-model-'+i)};
     return {models:['local-test:4b','long-name-'.repeat(20)]};
   }
   if (path === 'configuration' && body.runtimeOverrides) {
@@ -421,15 +423,105 @@ async function exercise(command, origin, language) {
       field.dispatchEvent(new Event('input',{bubbles:true}));
       field.dispatchEvent(new Event('change',{bubbles:true}));
     })()`);
-    await choose('ai-CRITERIA-provider','Ollama');
-    await choose('ai-CRITERIA-endpoint','http://host.docker.internal:11434');
-    await check('document.querySelector("#ai-CRITERIA-ollama").offsetWidth && !document.querySelector("#ai-CRITERIA-openai").offsetWidth');
+    assert.equal(await evaluate('document.querySelector("#ai-ANALYSIS-alias").value'), 'OpenAI');
+    assert.equal(await evaluate('document.querySelector("#ai-ANALYSIS-endpoint").readOnly'), true);
+    await check('!document.querySelector("#ai-ANALYSIS-key").offsetWidth && document.querySelector("#ai-ANALYSIS-key").closest(".runtime-field").textContent.includes("OPENAI_API_KEY")');
+    await choose('ai-CRITERIA-provider','OpenAI Compatible');
+    assert.deepEqual(await evaluate(`[...document.querySelectorAll('.ai-settings')].map(section =>
+      [...section.querySelectorAll('select:not([hidden]), input:not([type=search]), .ai-probe button')].map(control =>
+        control.id ? control.id.split('-').at(-1) : 'probe'))`),
+      Array.from({length:2},()=>['provider','alias','endpoint','key','probe','model','timeout']));
+    assert.equal(await evaluate('document.querySelector("#ai-CRITERIA-key").value'), 'dummy');
+    assert.equal(await evaluate('document.querySelector("#ai-CRITERIA-alias").required'), true);
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".ai-address input")].map(input=>[input.type,input.list])'), [['url',null],['url',null]]);
+    await choose('ai-CRITERIA-key','synthetic-key');
+    const keyToggle='.ai-settings:has(#ai-CRITERIA-key) .ai-key-controls button';
+    assert.ok(await evaluate(`document.querySelector('${keyToggle}').getBoundingClientRect().top >=
+      document.querySelector('#ai-CRITERIA-key').getBoundingClientRect().bottom`));
+    await click(keyToggle,'Show Key');
+    await check('document.querySelector("#ai-CRITERIA-key").type==="text" && document.querySelector("#ai-CRITERIA-key").value==="synthetic-key"');
+    await click(keyToggle,'Hide Key');
+    await check('document.querySelector("#ai-CRITERIA-key").type==="password"');
+    await click(keyToggle,'Show Key');
+    await choose('ai-CRITERIA-endpoint','http://ollama.test:22434/v1');
+    await check('document.querySelector("#ai-CRITERIA-key").type==="password"');
+    assert.equal(await evaluate('document.querySelector("#ai-CRITERIA-key").value'), 'dummy');
+    await click('.ai-settings:has(#ai-CRITERIA-endpoint) .ai-address button', 'Restore Default');
+    await check('document.querySelector("#ai-CRITERIA-endpoint").value==="http://host.docker.internal:11434/v1"');
+    await choose('ai-CRITERIA-alias','Lab Ollama');
     await click('.ai-probe button');
-    await check('document.querySelector("#ai-CRITERIA-ollama").options.length===3');
-    await choose('ai-CRITERIA-ollama','local-test:4b');
-    assert.deepEqual(probes,[{provider:'Ollama',endpoint:'http://host.docker.internal:11434'}]);
-    await resize(360);
-    assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'));
+    await click('#ai-CRITERIA-model-models > summary');
+    await check('document.querySelectorAll("#ai-CRITERIA-model-models .ai-model-options button").length===2');
+    await click('#ai-CRITERIA-model-models button','local-test:4b');
+    await check('document.querySelector("#ai-CRITERIA-model").hidden');
+    assert.deepEqual(probes,[{feature:'CRITERIA',provider:'OpenAI Compatible',endpoint:'http://host.docker.internal:11434/v1',apiKey:'dummy'}]);
+    await click('.ai-settings:has(#ai-ANALYSIS-provider) .ai-probe button');
+    await click('#ai-ANALYSIS-model-models > summary');
+    await check('document.querySelectorAll("#ai-ANALYSIS-model-models .ai-model-options button").length===95 && document.querySelector("#ai-ANALYSIS-model").value==="test-model"');
+    await check('document.activeElement.matches("#ai-ANALYSIS-model-models input[type=search]")');
+    const placement=async block=>{
+      await evaluate(`(()=>{
+        const picker=document.querySelector('#ai-ANALYSIS-model-models');
+        picker.open=false;
+        document.body.style.paddingBottom='${block==='start'?'100vh':''}';
+        picker.querySelector('summary').scrollIntoView({block:'${block}',behavior:'instant'});
+        globalThis.modelPlacement=null;
+        picker.addEventListener('toggle',()=>{
+          const popover=picker.querySelector('.ai-model-popover').getBoundingClientRect();
+          const list=picker.querySelector('.ai-model-options').getBoundingClientRect();
+          globalThis.modelPlacement={up:picker.classList.contains('opens-up'),inside:popover.top>=0 && popover.bottom<=innerHeight,list:list.height,half:innerHeight/2};
+        },{once:true});
+        picker.open=true;
+      })()`);
+      await check('globalThis.modelPlacement');
+      return evaluate('globalThis.modelPlacement');
+    };
+    const below=await placement('end');
+    assert.ok(below.up && below.inside && below.list>=120, JSON.stringify(below));
+    const above=await placement('start');
+    assert.ok(!above.up && above.inside && Math.abs(above.list-above.half)<2, JSON.stringify(above));
+    await evaluate('document.body.style.paddingBottom=""');
+    await check('document.activeElement.matches("#ai-ANALYSIS-model-models input[type=search]")');
+    await command('Input.insertText', {text:'MODEL-94'});
+    await check('document.querySelectorAll("#ai-ANALYSIS-model-models .ai-model-options button:not([hidden])").length===1');
+    assert.equal(probes.length,2);
+    await click('#ai-ANALYSIS-model-models button','official-model-94');
+    await check('document.querySelector("#ai-ANALYSIS-model").hidden && document.querySelector("#ai-ANALYSIS-model").value==="official-model-94"');
+    await click('#ai-ANALYSIS-model-models > summary');
+    await check('document.activeElement.matches("#ai-ANALYSIS-model-models input[type=search]")');
+    await check('[...document.querySelectorAll("#ai-ANALYSIS-model-models [aria-pressed=true]")].map(option=>option.textContent).join()==="official-model-94"');
+    await click('#ai-ANALYSIS-timeout');
+    await check('!document.querySelector("#ai-ANALYSIS-model-models").open');
+    await click('#ai-ANALYSIS-model-models > summary');
+    await check('document.activeElement.matches("#ai-ANALYSIS-model-models input[type=search]")');
+    await command('Input.insertText', {text:'no such model'});
+    await check('document.querySelector("#ai-ANALYSIS-model-models [role=status]").textContent==="No matching models." && !document.querySelector("#ai-ANALYSIS-model-models [role=status]").hidden');
+    await click('#ai-ANALYSIS-model-models button','Enter Model Manually');
+    await check('!document.querySelector("#ai-ANALYSIS-model").hidden');
+    assert.ok(await evaluate(`['CRITERIA','ANALYSIS'].every(feature=>{
+      const style=field=>getComputedStyle(document.querySelector('#ai-'+feature+'-'+field));
+      return ['model','model-models'].every(field=>
+        style(field).fontSize===style('alias').fontSize && style(field).fontWeight===style('alias').fontWeight);
+    })`));
+    await choose('ai-ANALYSIS-model','test-model');
+    for(const width of [1440, 720, 360]){
+      await resize(width);
+      assert.ok(await evaluate(`document.documentElement.scrollWidth<=innerWidth &&
+        [...document.querySelectorAll('.ai-settings')].every(section=>{
+          const feature=section.querySelector('select').id.split('-')[1];
+          const rect=field=>document.querySelector('#ai-'+feature+'-'+field).getBoundingClientRect();
+          const provider=rect('provider'),alias=rect('alias');
+          const bounds=section.getBoundingClientRect();
+          const stacked=innerWidth<=700;
+          const endpoint=rect('endpoint'),model=rect('model-models');
+          return endpoint.right===model.right &&
+            Math.abs(provider.width*2-endpoint.width)<1 &&
+            Math.abs(alias.width*2-endpoint.width)<1 &&
+            (feature==='ANALYSIS' || (rect('key').left===alias.left && Math.abs(alias.width*2-rect('key').width)<1)) &&
+            (stacked ? alias.left===provider.left : alias.left>=bounds.left+bounds.width/2) &&
+            provider.width<=544 && alias.width<=544 && alias.right<=innerWidth;
+        })`), 'AI settings alignment at ' + width);
+    }
     await resize(1440);
     await evaluate('window.beforeSettingsSave = true');
     await click(number);
@@ -437,11 +529,11 @@ async function exercise(command, origin, language) {
     await command('Input.insertText', {text:'8'});
     await click('#save-results-settings');
     await until(() => settingsWrites === 1, 'configuration write');
-    assert.deepEqual(api.configuration.overrides, {...defaults,CRITERIA_PROVIDER:'Ollama',
-      CRITERIA_OLLAMA_MODEL:'local-test:4b',CRITERIA_OLLAMA_ENDPOINT:'http://host.docker.internal:11434',LAYA_CONCURRENCY:'8'});
-    await check('!window.beforeSettingsSave && document.querySelector("#ai-CRITERIA-ollama")?.value==="local-test:4b"');
+    assert.deepEqual(api.configuration.overrides, {...defaults,CRITERIA_PROVIDER:'OpenAI Compatible',
+      CRITERIA_COMPATIBLE_ALIAS:'Lab Ollama',CRITERIA_COMPATIBLE_MODEL:'local-test:4b',LAYA_CONCURRENCY:'8'});
+    await check('!window.beforeSettingsSave && document.querySelector("#ai-CRITERIA-model")?.value==="local-test:4b"');
     await check('!window.beforeSettingsSave && document.querySelector("#runtime-configuration input[type=text]")?.value === "8"');
-    api.status.authoring={provider:'Ollama',available:true,model:'local-test:4b',endpoint:'http://host.docker.internal:11434',timeout:600};
+    api.status.authoring={provider:'OpenAI Compatible',alias:'Lab Ollama',available:true,model:'local-test:4b',endpoint:'http://host.docker.internal:11434/v1',timeout:600};
     let releaseStatus;
     pendingStatus=new Promise(resolve=>{releaseStatus=resolve;});
     await command('Page.navigate',{url:origin+'/criteria/new'});

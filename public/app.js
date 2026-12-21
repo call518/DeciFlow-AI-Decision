@@ -4,6 +4,8 @@ import { readEvents } from './stream.js';
 const $ = id => document.getElementById(id);
 const runStateBadge=$('run-state');
 const routeOpeners = new Map();
+const MODEL_LIST_MIN_HEIGHT = 120;
+const MODEL_POPOVER_GAP = 8;
 const resultFilterLabels={'processing-filter':t('results.processingStatus'),'action-filter':t('results.actionStatus'),'source-filter':t('common.source'),'host-filter':t('common.host'),'log-search':t('results.searchText'),'decision-filter':t('common.decision'),'review-filter':t('results.reviewStatus'),'human-filter':t('results.humanReview')};
 let decisionFilterSelection='';
 let resultFilterSignature='';
@@ -1894,8 +1896,8 @@ function renderCriteriaGenerator(criteriaId = null) {
   purpose.oninput=updateGenerate;purposeMode.onchange=()=>{updatePurposeMode();updateGenerate();};updateGenerate();
   const showDestination=()=>{
     destination=authoringConfiguration;
-    notice.textContent=destination ? [destination.provider,destination.model,destination.endpoint,
-      !destination.available?t('ai.missingKey'):destination.provider==='OpenAI'?t('ai.charges'):t('ai.local')].join(' · ') : t('errors.changed');
+    notice.textContent=destination ? [destination.alias || destination.provider,destination.model,destination.endpoint,
+      !destination.available?t('ai.missingKey'):t('ai.charges')].join(' · ') : t('errors.changed');
     updateGenerate();
   };
   if(destination)showDestination();
@@ -2801,7 +2803,7 @@ function renderAnalysisButton(result) {
   const button=element('button',t('common.aiAnalysis'),'quiet result-compact-button result-analysis');button.type='button';
   const sequence=resultCursors.get(result),run=activeJobId;
   button.disabled=!analysisConfiguration.available || !run || !sequence || Boolean(result.error) || !result.input?.trim();
-  button.title=!analysisConfiguration.available?t('results.analysisUnavailable'):button.disabled?t('results.availableForSavedCompletedDecisionsWithInput'):[analysisConfiguration.provider,analysisConfiguration.model,analysisConfiguration.endpoint,analysisConfiguration.provider==='Ollama'?t('ai.local'):t('ai.charges')].join(' · ');
+  button.title=!analysisConfiguration.available?t('results.analysisUnavailable'):button.disabled?t('results.availableForSavedCompletedDecisionsWithInput'):[analysisConfiguration.alias || analysisConfiguration.provider,analysisConfiguration.model,analysisConfiguration.endpoint,t('ai.charges')].join(' · ');
   button.setAttribute('aria-label',t('results.aiAnalysisForResult', { number: result.resultNumber }));
   button.onclick=()=>handleOpenAnalysis(run,sequence);
   return button;
@@ -3306,6 +3308,12 @@ $('result-filter-summary').onkeydown=event=>{
 if(document.addEventListener){
   document.addEventListener('click',event=>{if($('result-filter-menu').open && !$('result-filter-menu').contains(event.target))handleCloseResultFilterMenu();});
   document.addEventListener('keydown',handleResultFilterMenuKeydown);
+  document.addEventListener('click',event=>{
+    for(const picker of document.querySelectorAll('.ai-model-picker[open]'))if(!picker.contains(event.target))picker.open=false;
+  });
+  globalThis.addEventListener?.('resize',()=>{
+    for(const picker of document.querySelectorAll('.ai-model-picker[open]'))picker.open=false;
+  });
 }
 function renderResultFilters() {
   renderDecisionFilterControl();
@@ -3474,6 +3482,7 @@ function renderAISettings(root,data) {
   const section=element('fieldset','','criteria-section runtime-section');
   section.append(element('legend',t('settings.assistance')));
   const settings=data.ai;
+  data.keyUpdates={};
   for(const feature of ['CRITERIA','ANALYSIS']){
     const fields=element('div','','runtime-fields ai-settings');
     const name=feature==='CRITERIA'?t('ai.authoring'):t('common.aiAnalysis');
@@ -3488,64 +3497,200 @@ function renderAISettings(root,data) {
       return input;
     }
     const provider=field('provider',t('ai.provider'));
-    for(const option of ['OpenAI','Ollama'])provider.append(new Option(option,option));
-    const model=field('openai',t('ai.model'),'input');
-    model.type='text';
-    const local=field('ollama',t('ai.model'));
-    const endpoint=field('endpoint',t('ai.endpoint'));
-    const timeout=field('timeout',t('ai.timeout'),'input');
-    timeout.type='number';timeout.min='1';timeout.max='900';timeout.required=true;
-    const check=element('button','','quiet');check.type='button';
+    provider.required=true;
+    provider.append(new Option(t('ai.selectProvider'),''));
+    provider.append(new Option('OpenAI','OpenAI'),new Option(t('ai.compatible'),'OpenAI Compatible'));
+    const alias=field('alias',t('ai.alias'),'input');
+    alias.type='text';alias.maxLength=80;
+    const endpoint=field('endpoint',t('ai.endpoint'),'input');
+    endpoint.type='url';
+    const reset=element('button',t('ai.restoreEndpoint'),'quiet result-compact-button');
+    reset.type='button';
+    const address=endpoint.parentElement.parentElement;
+    address.classList.add('ai-address');address.append(reset);
+    const key=field('key',t('ai.apiKey'),'input');
+    key.type='password';key.autocomplete='new-password';key.maxLength=2000;
+    const keyLabel=key.parentElement;
+    const keyField=keyLabel.parentElement;
+    keyLabel.htmlFor=key.id;
+    const keyControls=element('div','','ai-key-controls');
+    const keyVisibility=element('button',t('ai.showKey'),'quiet result-compact-button');
+    keyVisibility.type='button';
+    keyVisibility.setAttribute('aria-controls',key.id);
+    keyControls.append(key,keyVisibility);
+    keyField.append(keyControls);
+    const setKeyVisible=visible=>{
+      key.type=visible?'text':'password';
+      keyVisibility.textContent=t(visible?'ai.hideKey':'ai.showKey');
+    };
+    keyVisibility.onclick=()=>setKeyVisible(key.type==='password');
+    const keyGuide=element('p','','caption');
+    keyField.append(keyGuide);
+    const check=element('button',t('ai.refresh'),'quiet');check.type='button';
     const message=element('span','','caption');message.setAttribute('role','status');
     const actions=element('div','','ai-probe');actions.append(check,message);fields.append(actions);
+    const model=field('model',t('ai.model'),'input');
+    model.type='text';model.required=true;model.maxLength=256;
+    const modelLabel=model.parentElement;
+    const modelField=modelLabel.parentElement;
+    modelField.classList.add('ai-model');
+    const models=element('details','','ai-model-picker');
+    models.id=model.id+'-models';
+    const modelSummary=element('summary','');
+    modelSummary.id=models.id+'-summary';
+    modelSummary.setAttribute('aria-label',name+' '+t('ai.model'));
+    const modelPopover=element('div','','result-filter-popover ai-model-popover');
+    const modelSearch=element('input','');
+    modelSearch.type='search';
+    modelSearch.placeholder=t('ai.searchModels');
+    modelSearch.setAttribute('aria-label',t('ai.searchModels'));
+    modelSearch.onkeydown=event=>{
+      if(event.key==='Enter')event.preventDefault();
+    };
+    const manualModel=element('button',t('ai.enterModel'));
+    manualModel.type='button';
+    const modelOptions=element('div','','ai-model-options');
+    const noModels=element('p',t('ai.noMatchingModels'),'caption');
+    noModels.setAttribute('role','status');
+    modelPopover.append(modelSearch,manualModel,modelOptions,noModels);
+    models.append(modelSummary,modelPopover);
+    modelField.append(models,model);
+    const timeout=field('timeout',t('ai.timeout'),'input');
+    timeout.type='number';timeout.min='1';timeout.max='900';timeout.required=true;
     const prefix=feature+'_';
-    provider.value=settings[prefix+'PROVIDER'];
-    model.value=settings[prefix+'OPENAI_MODEL'];
-    timeout.value=settings[prefix+'TIMEOUT'];
-    const setModels=names=>{
-      const current=settings[prefix+'OLLAMA_MODEL'];
-      local.replaceChildren(new Option(t('ai.selectModel'),''));
-      for(const value of names)local.append(new Option(value,value));
-      local.value=names.includes(current)?current:'';
-      settings[prefix+'OLLAMA_MODEL']=local.value;
+    const compatible=()=>provider.value==='OpenAI Compatible';
+    const activeKey=field=>prefix+(compatible()?'COMPATIBLE_':'OPENAI_')+field;
+    const savedAddress=settings[prefix+'COMPATIBLE_ENDPOINT'];
+    const normalize=url=>url.trim().replace(/\/+$/,'');
+    const showKey=()=>{
+      setKeyVisible(false);
+      const saved=data.compatibleKeys?.[feature] && normalize(endpoint.value)===savedAddress;
+      key.value=data.keyUpdates[feature] ?? (saved?'':'dummy');
+      key.placeholder=saved?t('ai.savedKey'):'';
     };
     let revision=0;
-    const refresh=()=>{
-      revision++;check.disabled=false;
-      const ollama=provider.value==='Ollama';
-      model.parentElement.parentElement.hidden=ollama;
-      local.parentElement.parentElement.hidden=!ollama;
-      model.required=!ollama;local.required=ollama;
-      endpoint.disabled=!ollama;
-      endpoint.replaceChildren();
-      for(const url of ollama?data.ollamaEndpoints:[data.openaiEndpoint])endpoint.append(new Option(url,url));
-      if(ollama)endpoint.value=settings[prefix+'OLLAMA_ENDPOINT'];
-      check.textContent=ollama?t('ai.refresh'):t('ai.test');
-      message.className='caption';
-      message.textContent=ollama?t('ai.localHelp'):data.credentials.OPENAI_API_KEY?t('ai.keySet'):t('ai.missingKey');
+    const renderModels=names=>{
+      const direct=names.length===0;
+      models.open=false;
+      models.hidden=direct;
+      const selected=names.includes(model.value);
+      modelSummary.textContent=selected?model.value:t('ai.enterModel');
+      model.hidden=!direct && selected;
+      modelLabel.htmlFor=model.id;
+      modelSearch.value='';
+      modelOptions.replaceChildren(...names.map(value=>{
+        const button=element('button',value);
+        button.type='button';
+        button.onclick=()=>{
+          model.value=value;
+          model.oninput();
+          model.hidden=true;
+          modelSummary.textContent=value;
+          models.open=false;
+          modelSummary.focus();
+        };
+        return button;
+      }));
+      noModels.hidden=true;
     };
-    provider.onchange=()=>{settings[prefix+'PROVIDER']=provider.value;refresh();};
-    endpoint.onchange=()=>{settings[prefix+'OLLAMA_ENDPOINT']=endpoint.value;setModels([]);refresh();};
-    model.oninput=()=>{settings[prefix+'OPENAI_MODEL']=model.value;};
-    local.onchange=()=>{settings[prefix+'OLLAMA_MODEL']=local.value;};
+    modelSearch.oninput=()=>{
+      const query=modelSearch.value.trim().toLocaleLowerCase();
+      let matches=0;
+      for(const option of modelOptions.children){
+        option.hidden=!option.textContent.toLocaleLowerCase().includes(query);
+        if(!option.hidden)matches++;
+      }
+      noModels.hidden=matches>0;
+      modelOptions.scrollTop=0;
+    };
+    models.ontoggle=()=>{
+      if(!models.open)return;
+      for(const option of modelOptions.children)option.setAttribute('aria-pressed',String(model.hidden && option.textContent===model.value));
+      modelSearch.value='';
+      modelSearch.oninput();
+      placeModelPopover();
+      modelSearch.focus();
+    };
+    // Size the list to half the window (at least MODEL_LIST_MIN_HEIGHT) and open
+    // upward when the space below the field is too small and the space above is larger.
+    const placeModelPopover=()=>{
+      const {top,bottom}=modelSummary.getBoundingClientRect();
+      const below=innerHeight-bottom-MODEL_POPOVER_GAP,above=top-MODEL_POPOVER_GAP;
+      const chrome=modelPopover.offsetHeight-modelOptions.offsetHeight;
+      const target=Math.max(MODEL_LIST_MIN_HEIGHT,innerHeight/2);
+      const needed=chrome+Math.min(target,modelOptions.scrollHeight);
+      const up=needed>below && above>below;
+      models.classList.toggle('opens-up',up);
+      modelOptions.style.maxHeight=`${Math.max(MODEL_LIST_MIN_HEIGHT,Math.min(target,(up?above:below)-chrome))}px`;
+    };
+    models.onkeydown=event=>{
+      if(event.key!=='Escape' || !models.open)return;
+      event.preventDefault();
+      models.open=false;
+      modelSummary.focus();
+    };
+    manualModel.onclick=()=>{
+      modelSummary.textContent=t('ai.enterModel');
+      models.open=false;
+      model.hidden=false;
+      model.focus();
+    };
+    const clearProbe=()=>{
+      revision++;check.disabled=!provider.value;renderModels([]);
+      message.className='caption';
+      message.textContent=!provider.value?t('ai.selectProvider'):compatible()?t('ai.compatibleHelp')
+        :'';
+    };
+    const showProvider=()=>{
+      alias.value=settings[activeKey('ALIAS')];
+      alias.required=compatible();alias.minLength=compatible()?3:0;
+      model.value=settings[activeKey('MODEL')];
+      endpoint.value=compatible()?settings[prefix+'COMPATIBLE_ENDPOINT']:data.openaiEndpoint;
+      endpoint.readOnly=!compatible();endpoint.required=compatible();
+      reset.hidden=!compatible();reset.disabled=endpoint.value===data.compatibleDefault;
+      keyField.hidden=!provider.value;
+      keyControls.hidden=!compatible();
+      keyGuide.hidden=compatible();
+      keyGuide.textContent=t(data.credentials.OPENAI_API_KEY?'ai.keySet':'ai.missingKey');
+      showKey();clearProbe();
+    };
+    provider.value=settings[prefix+'PROVIDER'];
+    timeout.value=settings[prefix+'TIMEOUT'];
+    provider.onchange=()=>{settings[prefix+'PROVIDER']=provider.value;showProvider();};
+    alias.oninput=()=>{settings[activeKey('ALIAS')]=alias.value;};
+    model.oninput=()=>{settings[activeKey('MODEL')]=model.value;};
+    endpoint.oninput=()=>{
+      if(!compatible())return;
+      const previous=normalize(settings[prefix+'COMPATIBLE_ENDPOINT']);
+      settings[prefix+'COMPATIBLE_ENDPOINT']=endpoint.value;
+      if(previous!==normalize(endpoint.value)){
+        data.keyUpdates[feature]='dummy';
+        model.value='';settings[activeKey('MODEL')]='';
+      }
+      reset.disabled=normalize(endpoint.value)===data.compatibleDefault;
+      showKey();clearProbe();
+    };
+    reset.onclick=()=>{endpoint.value=data.compatibleDefault;endpoint.oninput();configurationDirty=true;};
+    key.oninput=()=>{data.keyUpdates[feature]=key.value;clearProbe();};
     timeout.oninput=()=>{settings[prefix+'TIMEOUT']=timeout.value;};
     check.onclick=async()=>{
+      if(!endpoint.reportValidity())return;
       const ticket=++revision;
       check.disabled=true;message.className='caption';message.textContent=t('common.loading');
       try{
-        const response=await fetch('/api/ai/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:provider.value,endpoint:endpoint.value})});
+        const payload={feature,provider:provider.value,endpoint:endpoint.value};
+        if(compatible() && Object.hasOwn(data.keyUpdates,feature))payload.apiKey=data.keyUpdates[feature];
+        const response=await fetch('/api/ai/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
         const result=await readApiJsonResponse(response);
         if(ticket!==revision)return;
         if(!response.ok)throw new Error(result.error);
-        const ollama=provider.value==='Ollama';
-        if(ollama)setModels(result.models);
-        message.textContent=ollama?t('ai.models',{total:result.models.length}):t('ai.connected');
+        renderModels(result.models);
+        message.textContent=t('ai.models',{total:result.models.length});
       }catch(error){
         if(ticket===revision){message.className='error-message';message.textContent=apiError(error.message);}
       }finally{if(ticket===revision)check.disabled=false;}
     };
-    setModels([settings[prefix+'OLLAMA_MODEL']].filter(Boolean));
-    refresh();section.append(fields);
+    showProvider();section.append(fields);
   }
   root.append(section);
 }
@@ -3555,7 +3700,9 @@ async function handleLoadRuntimeConfiguration() {
   try{
     const response=await fetch('/api/configuration',{method:'POST',headers:{'Accept-Language':language}});
     const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
-    if(!Array.isArray(data.fields))throw new Error(t('settings.configurationsAPIIsUnavailableRestartTheDeciFlow'));
+    if(!Array.isArray(data.fields) || (data.ai && typeof data.compatibleDefault!=='string')){
+      throw new Error(t('settings.configurationsAPIIsUnavailableRestartTheDeciFlow'));
+    }
     runtimeConfiguration=data;runtimeControls.clear();
     const root=$('runtime-configuration');root.replaceChildren();
     root.append(element('p',t('settings.savedOverridesTakePrecedenceOverEnvAnd'),'caption'));
@@ -3644,7 +3791,7 @@ $('results-settings-form').onsubmit=async event=>{
     if(runtimeConfiguration && (overrides.DECISION_ENGINE || runtimeConfiguration.fields.find(field=>field.key==='DECISION_ENGINE').fallback)==='jev' && runtimeConfiguration.fields.find(field=>field.key==='DECISION_ENGINE').value!=='jev'){
       if(!await handleConfirmMaintenance(t('settings.switchToJev'),t('settings.newRunsWillUseThePaidJev'),t('common.saveChanges')))return;
     }
-    const response=await fetch(runtimeConfiguration?'/api/configuration':'/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultsPerPage:Number($('results-per-page').value),...(runtimeConfiguration?{runtimeOverrides:overrides}:{})})});
+    const response=await fetch(runtimeConfiguration?'/api/configuration':'/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({resultsPerPage:Number($('results-per-page').value),...(runtimeConfiguration?{runtimeOverrides:overrides,compatibleKeys:runtimeConfiguration.keyUpdates}:{})})});
     const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
     resultsPerPage=data.resultsPerPage;configurationDirty=false;handleMessage('results-settings-message',runtimeConfiguration?t('settings.settingsSavedNewRunsUseTheUpdated'):t('settings.settingsSaved'));
     if(runtimeConfiguration){globalThis.location.reload();return;}

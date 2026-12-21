@@ -4595,6 +4595,14 @@ test('Configurations allow direct edits and save only selected overrides',async(
   assert.equal(vm.runInContext("runtimeControls.get('LAYA_API_URL').input.value",context),fields[1].fallback);
 });
 
+test('Configurations report an old AI backend before rendering its settings',async()=>{
+  const {nodes,context}=workspace([]);
+  context.fetch=async()=>({ok:true,json:async()=>({fields:[],ai:{CRITERIA_PROVIDER:'Ollama'}})});
+  await vm.runInContext('handleLoadRuntimeConfiguration()',context);
+  assert.equal(nodes.get('save-results-settings').disabled,true);
+  assert.match(nodes.get('results-settings-message').textContent,/Restart the DeciFlow server/);
+});
+
 test('Restart confirmation defaults to cancel and does not request restart on cancellation',async()=>{
   const {nodes,context}=workspace([]);const calls=[];
   context.fetch=async(path)=>{calls.push(path);assert.equal(path,'/api/reset/status');return {ok:true,json:async()=>({activeRuns:2})};};
@@ -5452,7 +5460,7 @@ test('AI Analysis requires backend availability and a saved completed result, th
       assert.deepEqual([path,opened[1]],['/analysis.html?run=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&result=12','_blank']);
       assert.equal(JSON.parse(decodeURIComponent(hash)).model,'analysis-model');
       for(const feature of ['popup=yes','width=1040','height=820','resizable=yes','scrollbars=yes','noopener'])assert.ok(opened[2].split(',').includes(feature));
-      assert.match(button.title,/API charges apply/);
+      assert.match(button.title,/Charges may apply/);
     }else assert.match(button.title,/AI Assistance/);
   }
   vm.runInContext("item.error='failed'",context);assert.equal(vm.runInContext('renderAnalysisButton(item).disabled',context),true);

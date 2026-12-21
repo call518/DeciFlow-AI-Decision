@@ -16,7 +16,7 @@ Select the failed Action count to replace all filters with **Action Status → F
 
 ## AI Analysis
 
-- Choose OpenAI or local Ollama for **AI Analysis** in [AI Assistance](configuration.md#ai-assistance), independently of Criteria Generation.
+- Choose OpenAI or an OpenAI-compatible server such as Ollama for **AI Analysis** in [AI Assistance](configuration.md#ai-assistance), independently of Criteria Generation.
 
 - For a saved, completed decision with input, clicking opens a movable, resizable popup window and requests analysis once. It requests up to 1040 × 820 pixels, fits the available screen, and uses the shared confirmation-window styling with a close button.
 - Browser settings may block popups or open them as tabs. Failed results and results without input cannot be analyzed.

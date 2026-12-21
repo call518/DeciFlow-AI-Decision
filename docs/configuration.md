@@ -193,18 +193,19 @@ See [Reset DeciFlow](#reset-deciflow) for full reset scope,
 
 ## AI Assistance
 
-1. In **Settings → Configurations → AI Assistance**, choose a provider and model separately for **Criteria Generation** and **AI Analysis**.
-2. For **OpenAI**, set `OPENAI_API_KEY` in DeciFlow's `.env`. After changing the key, restart the native process or recreate the Compose UI container. The official endpoint is fixed. **Test Connection** checks model listing access only. Enter a model available to your account (default `gpt-5.6-terra`). Criteria generation requires Structured Outputs. Generation and analysis incur API charges.
-3. For **Ollama**, install a local chat model first. Select an address below, click **Connect and List Models**, and pick a model. No key is needed. Cloud models are excluded. Listing does not verify generation quality or compatibility.
-4. Set the timeout (default 600 seconds, range 1–900) and click **Save Changes**. Settings are shared in the server's SQLite database and apply to subsequent requests. Failures never switch providers.
+1. In **Settings → Configurations → AI Assistance**, configure **Criteria Generation** and **AI Analysis** separately.
+2. For **OpenAI**, set `OPENAI_API_KEY` in DeciFlow's `.env`. The official address is fixed and uses the Responses API. The default alias is `OpenAI` and the default model is `gpt-5.6-terra`.
+3. **OpenAI Compatible** is the initial provider for both features, with alias `Ollama`, model `gemma4:e4b`, and API key `dummy`. Enter an alias of at least three characters and use a URL the DeciFlow server can reach. **Restore Default** fills in `http://host.docker.internal:11434/v1`.
+4. Click **Connect and List Models**, select or enter the model, set the timeout (default 600 seconds, range 1–900), and click **Save Changes**.
 
-| Ollama location | Address selected in DeciFlow |
+| Ollama location | Compatible API address |
 |---|---|
-| Both processes on the same host | `http://127.0.0.1:11434` or `http://localhost:11434` |
-| DeciFlow in Compose, Ollama on the host | `http://host.docker.internal:11434` |
-| Service named ollama on the same Docker network | `http://ollama:11434` |
+| Direct execution on the Ollama host | `http://127.0.0.1:11434/v1` |
+| DeciFlow in Compose, Ollama on the host | `http://host.docker.internal:11434/v1` (default) |
+| Service named ollama on the same Docker network | `http://ollama:11434/v1` |
 
-The DeciFlow server must be able to reach Ollama. Compose does not start Ollama. Use only trusted servers. Start with small samples because long inputs may exceed the model's context window.
+- Compatible servers must provide `/models` for model listing and `/chat/completions` for inference. Criteria generation requires JSON Schema structured output. [Ollama compatibility](https://docs.ollama.com/api/openai-compatibility)
+- Saved keys stay on the DeciFlow server. Changing a compatible address clears its model and uses `dummy` until a new key is entered. Use trusted destinations. Compose starts no Ollama service.
 
 ## Runtime configurations
 

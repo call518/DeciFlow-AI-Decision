@@ -5,14 +5,14 @@ from time import perf_counter
 from typing import Any
 
 from deciflow import ai_provider
-from deciflow.runtime_config import effective_values
+from deciflow.runtime_config import ai_configuration
 
 MAX_ANALYSIS_BYTES = 200_000
 
 
 def analysis_configuration() -> dict[str, Any]:
     """Expose availability and the dedicated model, never the API key."""
-    return ai_provider.configuration("ANALYSIS", effective_values())
+    return ai_configuration("ANALYSIS")[0]
 
 
 def analysis_context(
@@ -66,7 +66,7 @@ async def analyze_result(
     context: dict[str, Any], language: str, destination: object = None
 ) -> dict[str, Any]:
     """Review evidence using the configured analysis provider."""
-    configuration = analysis_configuration()
+    configuration, key = ai_configuration("ANALYSIS")
     if destination is not None and destination != configuration:
         raise ValueError("AI settings changed. Reload the page.")
     started = perf_counter()
@@ -104,11 +104,13 @@ async def analyze_result(
         ),
         json.dumps(context, ensure_ascii=False),
         4000,
+        key=key,
     )
     return {
         "analysis": text,
         "metadata": {
             **metadata,
+            "alias": configuration["alias"],
             "requestedModel": configuration["model"],
             "elapsedMs": round((perf_counter() - started) * 1000),
         },

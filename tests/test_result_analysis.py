@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from deciflow import result_analysis, server
+from deciflow.app_settings import save_settings
 from deciflow.profiles import GENERAL_PROFILE_ID, PROFILES
 from deciflow.result_store import open_result_store
 
@@ -17,6 +18,9 @@ RUN = "a" * 32
 @pytest.fixture
 def saved_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DECIFLOW_DATA_DIR", str(tmp_path))
+    save_settings(
+        {"resultsPerPage": 30, "runtimeOverrides": {"ANALYSIS_PROVIDER": "OpenAI"}}
+    )
     profile = deepcopy(PROFILES[GENERAL_PROFILE_ID])
     profile["instructions"] = "Frozen execution instructions."
     snapshot = {
@@ -59,6 +63,9 @@ def saved_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.parametrize("key,available", [("", False), ("key", True), (" ", False)])
 def test_availability_requires_key_for_openai(monkeypatch, key, available):
     monkeypatch.setenv("OPENAI_API_KEY", key)
+    save_settings(
+        {"resultsPerPage": 30, "runtimeOverrides": {"ANALYSIS_PROVIDER": "OpenAI"}}
+    )
     config = result_analysis.analysis_configuration()
     assert config["available"] is available
     assert config["provider"] == "OpenAI"
@@ -99,12 +106,15 @@ async def test_generation_uses_dedicated_model_and_never_changes_results(
     saved_result, monkeypatch
 ):
     monkeypatch.setenv("OPENAI_API_KEY", "private-key")
-    monkeypatch.setattr(
-        "deciflow.runtime_config.load_overrides",
-        lambda: {
-            "ANALYSIS_OPENAI_MODEL": "analysis-model",
-            "CRITERIA_OPENAI_MODEL": "criteria-model",
-        },
+    save_settings(
+        {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "ANALYSIS_PROVIDER": "OpenAI",
+                "ANALYSIS_OPENAI_MODEL": "analysis-model",
+                "CRITERIA_OPENAI_MODEL": "criteria-model",
+            },
+        }
     )
     original_client = httpx.AsyncClient
     sent = []
@@ -240,12 +250,15 @@ async def test_provider_failure_is_not_exposed(
     saved_result, monkeypatch, status, payload
 ):
     monkeypatch.setenv("OPENAI_API_KEY", "private-key")
-    monkeypatch.setattr(
-        "deciflow.runtime_config.load_overrides",
-        lambda: {
-            "ANALYSIS_OPENAI_MODEL": "analysis-model",
-            "CRITERIA_OPENAI_MODEL": "criteria-model",
-        },
+    save_settings(
+        {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "ANALYSIS_PROVIDER": "OpenAI",
+                "ANALYSIS_OPENAI_MODEL": "analysis-model",
+                "CRITERIA_OPENAI_MODEL": "criteria-model",
+            },
+        }
     )
     client_class = httpx.AsyncClient
     monkeypatch.setattr(
@@ -275,4 +288,4 @@ async def test_provider_failure_is_not_exposed(
 
 def test_unset_analysis_model_uses_dedicated_default(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    assert result_analysis.analysis_configuration()["model"] == "gpt-5.6-terra"
+    assert result_analysis.analysis_configuration()["model"] == "gemma4:e4b"

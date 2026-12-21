@@ -24,7 +24,7 @@ AI generation uses the same `defaultDecision` and `reviewOptions` validation.
 
 ## Generate Criteria With AI
 
-Select OpenAI or a local Ollama model for Criteria Generation in [AI Assistance](configuration.md#ai-assistance).
+Select OpenAI or an OpenAI-compatible server such as Ollama for Criteria Generation in [AI Assistance](configuration.md#ai-assistance).
 In **Add Profile**, expand **Generate With AI**. Review generated rules against representative samples.
 Manual authoring and local Ollama do not require an OpenAI key.
 

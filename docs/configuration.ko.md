@@ -186,18 +186,19 @@ Sources·Tasks·Actions 및 가상환경·사용자 Criteria·결과/이력/리�
 
 ## AI 지원
 
-1. **설정 → 환경 설정 → AI 지원**에서 **판정 기준 생성**과 **AI 분석**의 공급자와 모델을 각각 선택합니다.
-2. **OpenAI**는 DeciFlow의 `.env`에 `OPENAI_API_KEY`를 지정합니다. 키를 변경한 경우 직접 실행은 프로세스를 재시작하고 Compose는 UI 컨테이너를 재생성합니다. 공식 주소는 고정입니다. **연결 테스트**는 모델 목록 접근만 확인합니다. 기본 모델은 `gpt-5.6-terra`이며 계정에서 사용 가능한 모델을 입력하세요. 판정 기준 생성에는 구조화된 출력 지원이 필요합니다. 생성·분석 요청에는 요금이 발생합니다.
-3. **Ollama**는 로컬 채팅 모델을 미리 설치하고 아래 주소를 선택한 뒤 **연결 및 모델 조회**를 눌러 모델을 선택합니다. 키가 필요 없으며 클라우드 모델은 제외합니다. 조회만으로 모델의 생성 품질이나 호환성은 확인되지 않습니다.
-4. 시간 제한(기본 600초, 1~900초)을 정하고 **변경 사항 저장**을 누릅니다. 설정은 서버의 SQLite에 저장되며 다음 요청부터 공유됩니다. 실패해도 다른 공급자로 전환하지 않습니다.
+1. **설정 → 환경 설정 → AI 지원**에서 **판정 기준 생성**과 **AI 분석**을 각각 설정합니다.
+2. **OpenAI**는 DeciFlow의 `.env`에 `OPENAI_API_KEY`를 지정합니다. 공식 주소는 고정이며 Responses API를 사용합니다. 기본 별칭은 `OpenAI`, 기본 모델은 `gpt-5.6-terra`입니다.
+3. 두 기능 모두 **OpenAI 호환**이 초기 공급자이며 별칭은 `Ollama`, 모델은 `gemma4:e4b`, API 키는 `dummy`입니다. 별칭은 3자 이상 입력하고, DeciFlow에서 접근 가능한 주소를 사용합니다. **기본값 복원**은 `http://host.docker.internal:11434/v1`을 입력합니다.
+4. **연결 및 모델 조회**를 눌러 모델을 선택하거나 입력하고 시간 제한(기본 600초, 1~900초)을 정한 뒤 **변경 사항 저장**을 누릅니다.
 
-| Ollama 위치 | DeciFlow에서 선택할 주소 |
+| Ollama 위치 | 호환 API 주소 |
 |---|---|
-| 같은 호스트에서 직접 실행 | `http://127.0.0.1:11434` 또는 `http://localhost:11434` |
-| DeciFlow는 Compose, Ollama는 호스트 | `http://host.docker.internal:11434` |
-| 같은 Docker 네트워크의 ollama 서비스 | `http://ollama:11434` |
+| Ollama와 같은 호스트에서 직접 실행 | `http://127.0.0.1:11434/v1` |
+| DeciFlow는 Compose, Ollama는 호스트 | `http://host.docker.internal:11434/v1`(기본값) |
+| 같은 Docker 네트워크의 ollama 서비스 | `http://ollama:11434/v1` |
 
-Ollama는 DeciFlow 서버에서 접근할 수 있어야 합니다. Compose는 Ollama를 시작하지 않습니다. 신뢰하는 서버만 사용하세요. 입력이 길면 모델의 컨텍스트 한도를 넘을 수 있으므로 작은 샘플부터 확인하세요.
+- 호환 서버는 모델 조회에 `/models`, 추론에 `/chat/completions`를 제공해야 합니다. 판정 기준 생성에는 JSON Schema 구조화 출력이 필요합니다. [Ollama 호환 API](https://docs.ollama.com/api/openai-compatibility)
+- 저장한 키는 DeciFlow 서버에 보관합니다. 호환 주소를 바꾸면 모델 선택이 해제되고 새 키를 입력할 때까지 `dummy`를 사용합니다. 신뢰하는 서버에 연결하세요. Compose는 Ollama 서비스를 시작하지 않습니다.
 
 ## 런타임 설정
 

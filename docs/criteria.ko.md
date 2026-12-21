@@ -21,7 +21,7 @@ Choice 선택지의 **Needs Review**를 체크하면 Unknown/Other처럼 사람�
 
 ## AI로 Criteria 생성
 
-[AI 지원](configuration.ko.md#ai-지원)에서 판정 기준 생성용 OpenAI 또는 로컬 Ollama 모델을 선택합니다.
+[AI 지원](configuration.ko.md#ai-지원)에서 판정 기준 생성용 OpenAI 또는 Ollama 같은 OpenAI 호환 서버 모델을 선택합니다.
 **Add Profile**에서 **Generate With AI**를 펼치세요. 생성 결과는 대표 샘플로 검토하세요.
 직접 작성하거나 로컬 Ollama를 사용하면 OpenAI 키가 필요 없습니다.
 

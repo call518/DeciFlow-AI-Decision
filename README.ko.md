@@ -131,7 +131,7 @@ DeciFlow는 이벤트를 읽고 Laya 또는 Jev에 Task의 Criteria를 적용한
 
 - **화면 언어** — **Settings → Configurations → User Interface**에서 영어 또는 한국어를 선택하세요. 이 브라우저에 선택이 저장되며 새 AI 분석 창에도 적용됩니다.
 - **AI Analysis:** 선택한 결과의 입력·실행 당시 기준을 이동·크기 조절이 가능한 별도 팝업 창에서 검토합니다.
-  **환경 설정 → AI 지원**에서 OpenAI 또는 로컬 Ollama를 독립적으로 선택합니다.
+  **환경 설정 → AI 지원**에서 OpenAI 또는 Ollama 같은 OpenAI 호환 서버를 독립적으로 선택합니다.
   [결과 분석](docs/results.ko.md#ai-analysis)을 참고하세요.
 - **유연한 판정:** 분류 선택지·확률 가중 점수·Yes/No 확률을 조합합니다. 시스템 프로필은
   Normal·Warning·Error·Security·Other, 긴급도와 작업 티켓 확률을 제공합니다.
@@ -145,8 +145,8 @@ DeciFlow는 이벤트를 읽고 Laya 또는 Jev에 Task의 Criteria를 적용한
   실행 지표를 변경하지 않습니다.
 - **제어 가능한 자동화:** Python Action, 실행 오류 기록, 재사용 설정, 참조 확인과
   파괴적 유지 관리의 확인 절차를 제공합니다.
-- **AI Criteria 작성:** 샘플 데이터를 검토한 뒤 OpenAI 또는 로컬 Ollama로 프로필을 작성·수정합니다.
-  OpenAI 선택 시 API 비용이 발생합니다.
+- **AI Criteria 작성:** 샘플 데이터를 검토한 뒤 OpenAI 또는 Ollama 같은 OpenAI 호환 서버로
+  프로필을 작성·수정합니다.
   [Criteria](docs/criteria.ko.md#ai로-criteria-생성)를 참고하세요.
 
 ## 활용 예시

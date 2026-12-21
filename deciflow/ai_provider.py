@@ -1,62 +1,93 @@
 """Provider settings and transport shared by Criteria and result analysis."""
 
-import json
 import os
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
 OPENAI = "https://api.openai.com/v1"
-LOCAL_ENDPOINTS = (
-    "http://127.0.0.1:11434",
-    "http://localhost:11434",
-    "http://host.docker.internal:11434",
-    "http://ollama:11434",
-)
+OPENAI_COMPATIBLE = "OpenAI Compatible"
 FEATURES = ("CRITERIA", "ANALYSIS")
+DUMMY_API_KEY = "dummy"
+COMPATIBLE_DEFAULT = "http://host.docker.internal:11434/v1"
 DEFAULTS = {
     f"{feature}_{key}": value
     for feature in FEATURES
     for key, value in {
-        "PROVIDER": "OpenAI",
+        "PROVIDER": OPENAI_COMPATIBLE,
         "OPENAI_MODEL": "gpt-5.6-terra",
-        "OLLAMA_MODEL": "",
-        "OLLAMA_ENDPOINT": LOCAL_ENDPOINTS[0],
+        "OPENAI_ALIAS": "OpenAI",
+        "COMPATIBLE_MODEL": "gemma4:e4b",
+        "COMPATIBLE_ALIAS": "Ollama",
+        "COMPATIBLE_ENDPOINT": COMPATIBLE_DEFAULT,
         "TIMEOUT": "600",
     }.items()
 }
 
 
+def compatible_endpoint(value: object) -> str:
+    """Validate a compatible API base URL without embedded credentials."""
+    if not isinstance(value, str):
+        raise TypeError("Enter an HTTP(S) API URL.")
+    url = value.strip().rstrip("/")
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username is not None
+        or any(char.isspace() or ord(char) < 32 or char in "\\?#" for char in url)
+    ):
+        raise ValueError(
+            "Enter an HTTP(S) API URL without credentials, query, or fragment."
+        )
+    _ = parsed.port
+    if parsed.hostname.rstrip(".").lower() == "api.openai.com":
+        raise ValueError("Select OpenAI for the official OpenAI API address.")
+    return url
+
+
+def api_key(value: object) -> str:
+    """Validate the optional compatible bearer key without echoing it."""
+    if not isinstance(value, str):
+        raise TypeError("Enter a valid compatible API key.")
+    key = value.strip()
+    if len(key) > 2000 or any(not 33 <= ord(char) <= 126 for char in key):
+        raise ValueError("Enter a valid compatible API key.")
+    return key or DUMMY_API_KEY
+
+
 def configuration(feature: str, values: dict[str, str]) -> dict[str, Any]:
     """Validate one saved selection and describe it without credentials."""
     provider = values[f"{feature}_PROVIDER"]
-    if provider not in ("OpenAI", "Ollama"):
-        raise ValueError("Select OpenAI or Ollama.")
-    endpoint = values[f"{feature}_OLLAMA_ENDPOINT"]
-    if endpoint not in LOCAL_ENDPOINTS:
-        raise ValueError("Select a supported local Ollama endpoint.")
+    if provider not in ("OpenAI", OPENAI_COMPATIBLE):
+        raise ValueError("Select OpenAI or OpenAI Compatible.")
+    compatible = provider == OPENAI_COMPATIBLE
+    prefix = f"{feature}_{'COMPATIBLE' if compatible else 'OPENAI'}"
+    alias = values[prefix + "_ALIAS"].strip()
+    if compatible and len(alias) < 3:
+        raise ValueError(
+            "Enter an alias of at least 3 characters for OpenAI Compatible."
+        )
+    alias = alias or "OpenAI"
+    if len(alias) > 80 or not alias.isprintable():
+        raise ValueError("Enter an alias of at most 80 printable characters.")
     timeout = values[f"{feature}_TIMEOUT"]
     if not timeout.isdecimal() or not 1 <= int(timeout) <= 900:
         raise ValueError("AI timeout must be between 1 and 900 seconds.")
-    model = values[f"{feature}_{provider.upper()}_MODEL"]
+    model = values[prefix + "_MODEL"]
     if not model or any(c.isspace() for c in model) or len(model) > 256:
         raise ValueError("Select a valid AI model.")
-    if provider == "Ollama" and is_cloud(model):
-        raise ValueError("Select a local Ollama model.")
     return {
         "provider": provider,
+        "alias": alias,
         "model": model,
-        "endpoint": OPENAI if provider == "OpenAI" else endpoint,
+        "endpoint": compatible_endpoint(values[prefix + "_ENDPOINT"])
+        if compatible
+        else OPENAI,
         "timeout": int(timeout),
-        "available": provider == "Ollama"
-        or bool(os.getenv("OPENAI_API_KEY", "").strip()),
+        "available": compatible or bool(os.getenv("OPENAI_API_KEY", "").strip()),
     }
-
-
-def is_cloud(model: str) -> bool:
-    return model.lower().endswith(
-        ("-cloud", ":cloud", ":cloud:latest", "-cloud:latest")
-    )
 
 
 def openai_headers() -> dict[str, str]:
@@ -66,39 +97,92 @@ def openai_headers() -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
 
 
-async def local_models(client: httpx.AsyncClient, endpoint: str) -> list[str]:
-    if endpoint not in LOCAL_ENDPOINTS:
-        raise ValueError("Select a supported local Ollama endpoint.")
-    response = await client.get(endpoint + "/api/tags", timeout=10)
+async def probe(provider: str, endpoint: str, key: str = DUMMY_API_KEY) -> list[str]:
+    """List models without inference or sending samples."""
+    if provider == "OpenAI":
+        endpoint, headers = OPENAI, openai_headers()
+    elif provider == OPENAI_COMPATIBLE:
+        endpoint = compatible_endpoint(endpoint)
+        headers = {"Authorization": f"Bearer {api_key(key)}"}
+    else:
+        raise ValueError("Select OpenAI or OpenAI Compatible.")
+    async with httpx.AsyncClient(timeout=10, trust_env=provider == "OpenAI") as client:
+        response = await client.get(endpoint + "/models", headers=headers)
     response.raise_for_status()
-    rows = response.json()["models"]
+    rows = response.json()["data"]
     if not isinstance(rows, list):
-        raise TypeError("Invalid Ollama model list.")
+        raise TypeError("Invalid model list.")
     return sorted(
         {
-            row["name"]
+            row["id"]
             for row in rows
-            if isinstance(row, dict)
-            and isinstance(row.get("name"), str)
-            and not is_cloud(row["name"])
-            and not row.get("remote_model")
-            and not row.get("remote_host")
+            if isinstance(row, dict) and isinstance(row.get("id"), str)
         }
     )
 
 
-async def probe(provider: str, endpoint: str) -> list[str]:
-    """Test the selected service without inference or sending samples."""
-    async with httpx.AsyncClient(timeout=10, trust_env=provider == "OpenAI") as client:
-        if provider == "Ollama":
-            return await local_models(client, endpoint)
-        if provider != "OpenAI":
-            raise ValueError("Select OpenAI or Ollama.")
-        response = await client.get(OPENAI + "/models", headers=openai_headers())
-        response.raise_for_status()
-        if not isinstance(response.json()["data"], list):
-            raise TypeError("Invalid model list.")
-        return []
+async def _complete_compatible(
+    config: dict[str, Any],
+    instructions: str,
+    data: str,
+    limit: int,
+    schema: dict[str, Any] | None,
+    key: str,
+) -> tuple[str, dict[str, Any]]:
+    endpoint = compatible_endpoint(config["endpoint"])
+    body: dict[str, Any] = {
+        "model": config["model"],
+        "messages": [
+            {"role": "system", "content": instructions},
+            {"role": "user", "content": data},
+        ],
+        "max_tokens": limit,
+    }
+    if schema:
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "criteria", "strict": True, "schema": schema},
+        }
+    async with httpx.AsyncClient(timeout=config["timeout"], trust_env=False) as client:
+        response = await client.post(
+            endpoint + "/chat/completions",
+            headers={"Authorization": f"Bearer {api_key(key)}"},
+            json=body,
+        )
+    if not response.is_success:
+        raise ValueError(
+            f"OpenAI-compatible API request failed (HTTP {response.status_code})."
+        )
+    payload = response.json()
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    choice = choices[0] if isinstance(choices, list) and len(choices) == 1 else {}
+    message = choice.get("message") if isinstance(choice, dict) else None
+    if not isinstance(message, dict):
+        raise TypeError("OpenAI-compatible API returned an invalid message.")
+    text = message.get("content")
+    if (
+        not isinstance(text, str)
+        or not text.strip()
+        or message.get("refusal")
+        or choice.get("finish_reason") != "stop"
+    ):
+        raise ValueError("OpenAI-compatible API returned no complete response.")
+    usage = payload.get("usage")
+    usage = usage if isinstance(usage, dict) else {}
+    return text, {
+        "provider": OPENAI_COMPATIBLE,
+        "model": payload.get("model"),
+        "status": "completed",
+        "responseId": payload.get("id"),
+        "requestId": response.headers.get("x-request-id"),
+        "usage": {
+            "input_tokens": usage.get("prompt_tokens"),
+            "output_tokens": usage.get("completion_tokens"),
+            "total_tokens": usage.get("total_tokens"),
+            "input_tokens_details": usage.get("prompt_tokens_details"),
+            "output_tokens_details": usage.get("completion_tokens_details"),
+        },
+    }
 
 
 async def complete(
@@ -107,58 +191,16 @@ async def complete(
     data: str,
     limit: int,
     schema: dict[str, Any] | None = None,
+    key: str = DUMMY_API_KEY,
 ) -> tuple[str, dict[str, Any]]:
     """Make one inference request to the selected provider without failover."""
     model = config["model"]
-    endpoint = config["endpoint"]
-    if config["provider"] == "Ollama":
-        async with httpx.AsyncClient(
-            timeout=config["timeout"], trust_env=False
-        ) as client:
-            if model not in await local_models(client, endpoint):
-                raise ValueError("Refresh the local Ollama model list.")
-            body: dict[str, Any] = {
-                "model": model,
-                "stream": False,
-                "messages": [
-                    {"role": "system", "content": instructions},
-                    {"role": "user", "content": data},
-                ],
-                "options": {"num_predict": limit, "temperature": 0},
-            }
-            if schema:
-                body["format"] = schema
-                body["messages"][0]["content"] += (
-                    "\nReturn JSON using this schema:\n" + json.dumps(schema)
-                )
-            response = await client.post(endpoint + "/api/chat", json=body)
-        response.raise_for_status()
-        payload = response.json()
-        if (
-            not isinstance(payload, dict)
-            or payload.get("done") is not True
-            or payload.get("done_reason") != "stop"
-            or payload.get("error")
-        ):
-            raise ValueError("Ollama did not complete the response.")
-        text = payload["message"]["content"]
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError("Ollama returned no text.")
-        inputs = payload.get("prompt_eval_count")
-        outputs = payload.get("eval_count")
-        usage = {"input_tokens": inputs, "output_tokens": outputs}
-        if type(inputs) is int and type(outputs) is int:
-            usage["total_tokens"] = inputs + outputs
-        return text, {
-            "provider": "Ollama",
-            "model": payload.get("model"),
-            "status": "completed",
-            "usage": usage,
-            "createdAt": payload.get("created_at"),
-        }
-
+    if config["provider"] == OPENAI_COMPATIBLE:
+        return await _complete_compatible(
+            config, instructions, data, limit, schema, key
+        )
     if config["provider"] != "OpenAI":
-        raise ValueError("Select OpenAI or Ollama.")
+        raise ValueError("Select OpenAI or OpenAI Compatible.")
     request: dict[str, Any] = {
         "model": model,
         "store": False,

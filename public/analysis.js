@@ -24,7 +24,7 @@ function renderAnalysisMetadata(metadata) {
   const usage=metadata.usage || {};
   const created=typeof metadata.createdAt==='number'?new Date(metadata.createdAt*1000):typeof metadata.createdAt==="string"?new Date(metadata.createdAt):null;
   const fields=[
-    [t('ai.provider'),metadata.provider],
+    [t('ai.provider'),metadata.provider],[t('ai.alias'),metadata.alias],
     [t('common.requestedModel'),metadata.requestedModel],[t('analysis.responseModel'),metadata.model],
     [t('analysis.responseStatus'),metadata.status],
     [t('analysis.requestDuration'),Number.isFinite(metadata.elapsedMs)?`${(metadata.elapsedMs/1000).toFixed(2)} s (${metadata.elapsedMs} ms)`:null],
@@ -67,8 +67,8 @@ async function handleLoadAnalysis() {
       throw new Error(t('ai.reopen'));
     }
     available=destination.available;
-    $('analysis-destination').textContent=[destination.provider,destination.model,destination.endpoint,
-      destination.provider==='Ollama'?t('ai.local'):t('ai.charges'),t('analysis.repeatRequest')].join(' · ');
+    $('analysis-destination').textContent=[destination.alias || destination.provider,destination.model,destination.endpoint,
+      t('ai.charges'),t('analysis.repeatRequest')].join(' · ');
     $('identity').textContent=t('analysis.resultRun', { number: data.resultNumber, runId: run });
     $('analysis-input').textContent=data.context.input;
     $('analysis-input-section').hidden=false;

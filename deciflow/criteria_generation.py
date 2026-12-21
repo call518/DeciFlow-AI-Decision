@@ -15,7 +15,7 @@ from deciflow.configured_sources import read_configured
 from deciflow.hdfs_sources import prepare_hdfs_sources, read_hdfs_sources
 from deciflow.profiles import validate_profiles
 from deciflow.remote_sources import read_remote
-from deciflow.runtime_config import effective_values
+from deciflow.runtime_config import ai_configuration, effective_values
 from deciflow.source_settings import parse_source_settings, resolve_configured_sources
 
 MAX_SAMPLE_BYTES = 150_000
@@ -347,7 +347,7 @@ async def generate_criteria(body: dict[str, Any]) -> dict[str, Any]:
             f"{MAX_SAMPLE_BYTES:,} bytes."
         )
     runtime = effective_values()
-    config = ai_provider.configuration("CRITERIA", runtime)
+    config, key = ai_configuration("CRITERIA")
     if "destination" in body and body["destination"] != config:
         raise ValueError("AI settings changed. Reload the page.")
     engine = get_engine(runtime)
@@ -401,6 +401,7 @@ async def generate_criteria(body: dict[str, Any]) -> dict[str, Any]:
         ),
         8000,
         _object_schema({"analysisPurpose": TEXT, "profile": GENERATION_SCHEMA}),
+        key,
     )
     try:
         result = _require_fields(

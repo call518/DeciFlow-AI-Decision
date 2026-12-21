@@ -1,6 +1,7 @@
 """Verify safe runtime settings, atomic saves, and per-execution isolation."""
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,45 @@ def test_ai_timeout_defaults_and_explicit_values() -> None:
     saved = effective_values({"CRITERIA_TIMEOUT": "120", "ANALYSIS_TIMEOUT": "300"})
     assert saved["CRITERIA_TIMEOUT"] == "120"
     assert saved["ANALYSIS_TIMEOUT"] == "300"
+
+
+def test_ai_defaults_on_fresh_install_and_after_reset():
+    from deciflow.reset import reset_data, reset_directory
+    from deciflow.runtime_config import ai_configuration
+
+    expected = {
+        "provider": "OpenAI Compatible",
+        "alias": "Ollama",
+        "endpoint": "http://host.docker.internal:11434/v1",
+        "model": "gemma4:e4b",
+        "timeout": 600,
+        "available": True,
+    }
+    for feature in ("CRITERIA", "ANALYSIS"):
+        assert ai_configuration(feature) == (expected, "dummy")
+    save_settings(
+        {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "CRITERIA_PROVIDER": "OpenAI",
+                "ANALYSIS_TIMEOUT": "42",
+            },
+        }
+    )
+    assert ai_configuration("CRITERIA")[0]["provider"] == "OpenAI"
+    assert ai_configuration("ANALYSIS")[0]["timeout"] == 42
+    reset_data(reset_directory())
+    for feature in ("CRITERIA", "ANALYSIS"):
+        assert ai_configuration(feature) == (expected, "dummy")
+
+
+def test_old_custom_openai_endpoint_requires_new_provider_selection():
+    previous = {
+        "ANALYSIS_PROVIDER": "OpenAI",
+        "ANALYSIS_OPENAI_ENDPOINT": "http://old.test/v1",
+    }
+    assert effective_values(previous)["ANALYSIS_PROVIDER"] == ""
+    assert effective_values({})["ANALYSIS_PROVIDER"] == "OpenAI Compatible"
 
 
 def test_overrides_persist_and_engine_budgets_are_frozen() -> None:
@@ -64,11 +104,15 @@ def test_overrides_persist_and_engine_budgets_are_frozen() -> None:
         {"LAYA_API_URL": "https://user:password@example.invalid/v1/systemone"},
         {"JEV_CONCURRENCY": "0"},
         {"JEV_MAX_INPUT_BYTES": "30001"},
-        {"CRITERIA_OPENAI_MODEL": ""},
+        {"CRITERIA_PROVIDER": "OpenAI", "CRITERIA_OPENAI_MODEL": ""},
         {"ANALYSIS_PROVIDER": "Ollama"},
         {"ANALYSIS_TIMEOUT": "0"},
-        {"CRITERIA_OLLAMA_ENDPOINT": "http://example.com"},
-        {"CRITERIA_PROVIDER": "Ollama", "CRITERIA_OLLAMA_MODEL": "example:4b-cloud"},
+        {"CRITERIA_COMPATIBLE_ENDPOINT": "http://user:secret@example.com"},
+        {
+            "CRITERIA_PROVIDER": "OpenAI Compatible",
+            "CRITERIA_COMPATIBLE_MODEL": "local",
+            "CRITERIA_COMPATIBLE_ALIAS": "AI",
+        },
         {"LAYA_HEAD_TOKENS": True},
     ],
 )
@@ -227,29 +271,16 @@ def test_ui_model_override_does_not_change_separate_laya_server(
 
 
 @pytest.mark.anyio
-async def test_probe_restricts_destination_and_filters_cloud_models(monkeypatch):
-    from deciflow import ai_provider
-
-    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
+async def test_probe_and_save_bind_key_to_compatible_address(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "official-only")
     client = httpx.AsyncClient
     seen = []
+    first = "http://provider.test/v1"
+    second = "http://other.test/v1"
 
     def respond(request):
-        seen.append(str(request.url))
-        if request.url.host == "api.openai.com":
-            assert request.headers["Authorization"] == "Bearer synthetic-key"
-            return httpx.Response(200, json={"data": []})
-        assert "authorization" not in request.headers
-        return httpx.Response(
-            200,
-            json={
-                "models": [
-                    {"name": "a-cloud"},
-                    {"name": "alias", "remote_model": "remote"},
-                    {"name": "local:4b"},
-                ]
-            },
-        )
+        seen.append((str(request.url), request.headers["Authorization"]))
+        return httpx.Response(200, json={"data": [{"id": "local:4b"}]})
 
     monkeypatch.setattr(
         httpx,
@@ -262,31 +293,113 @@ async def test_probe_restricts_destination_and_filters_cloud_models(monkeypatch)
         path = "/api/ai/probe"
         assert (await browser.post(path, json={})).status_code == 403
         browser.headers["Origin"] = "http://test"
-        for endpoint in [
-            "http://127.0.0.1:11434/path",
-            "http://localhost:80",
-            "https://other.invalid",
+        probe = {
+            "feature": "CRITERIA",
+            "provider": "OpenAI Compatible",
+            "endpoint": first,
+        }
+        settings = {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "CRITERIA_PROVIDER": "OpenAI Compatible",
+                "CRITERIA_COMPATIBLE_MODEL": "local:4b",
+                "CRITERIA_COMPATIBLE_ALIAS": "Lab Ollama",
+                "CRITERIA_COMPATIBLE_ENDPOINT": first,
+            },
+        }
+        response = await browser.put(
+            "/api/configuration",
+            json={**settings, "compatibleKeys": {"CRITERIA": "private-test-key"}},
+        )
+        assert response.status_code == 200
+        assert response.json()["compatibleKeys"] == {
+            "CRITERIA": True,
+            "ANALYSIS": False,
+        }
+        for public_response in (
+            response,
+            await browser.post("/api/configuration"),
+            await browser.post("/api/settings"),
+            await browser.get("/api/status"),
+        ):
+            assert "private-test-key" not in public_response.text
+        assert (await browser.post(path, json=probe)).json() == {"models": ["local:4b"]}
+        assert (
+            await browser.post(path, json={**probe, "endpoint": second})
+        ).status_code == 200
+        settings["runtimeOverrides"]["CRITERIA_COMPATIBLE_ENDPOINT"] = second
+        assert (
+            await browser.put("/api/configuration", json=settings)
+        ).status_code == 200
+        assert (await browser.post(path, json=probe)).status_code == 200
+        assert (
+            await browser.post(
+                path, json={**probe, "provider": "OpenAI", "apiKey": "unused"}
+            )
+        ).status_code == 200
+        for invalid in [
+            "file:///path",
+            "http://user:pass@provider.test/v1",
+            "https://api.openai.com/v1",
         ]:
             assert (
-                await browser.post(
-                    path, json={"provider": "Ollama", "endpoint": endpoint}
-                )
+                await browser.post(path, json={**probe, "endpoint": invalid})
             ).status_code == 400
-        assert not seen
-        endpoint = ai_provider.LOCAL_ENDPOINTS[0]
-        response = await browser.post(
-            path, json={"provider": "Ollama", "endpoint": endpoint}
+    assert seen == [
+        (first + "/models", "Bearer private-test-key"),
+        (second + "/models", "Bearer dummy"),
+        (first + "/models", "Bearer dummy"),
+        ("https://api.openai.com/v1/models", "Bearer official-only"),
+    ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("key", ["", "compatible-key"])
+async def test_compatible_chat_never_sends_official_key(monkeypatch, key):
+    from deciflow import ai_provider
+
+    endpoint = "http://provider.test/v1"
+    monkeypatch.setenv("OPENAI_API_KEY", "official-key")
+    client = httpx.AsyncClient
+
+    def respond(request):
+        assert str(request.url) == endpoint + "/chat/completions"
+        assert request.headers.get("Authorization") == (
+            f"Bearer {key or ai_provider.DUMMY_API_KEY}"
         )
-        assert response.json() == {"models": ["local:4b"]}
-        assert (
-            await browser.post(path, json={"provider": "OpenAI", "endpoint": endpoint})
-        ).status_code == 200
-        assert seen == [endpoint + "/api/tags", "https://api.openai.com/v1/models"]
+        assert json.loads(request.content)["response_format"]["type"] == "json_schema"
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]},
+        )
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
+    )
+    config = ai_provider.configuration(
+        "CRITERIA",
+        {
+            **ai_provider.DEFAULTS,
+            "CRITERIA_PROVIDER": "OpenAI Compatible",
+            "CRITERIA_COMPATIBLE_ALIAS": "Test API",
+            "CRITERIA_COMPATIBLE_MODEL": "test",
+            "CRITERIA_COMPATIBLE_ENDPOINT": endpoint,
+        },
+    )
+    assert config["provider"] == "OpenAI Compatible"
+    assert config["available"]
+    text, metadata = await ai_provider.complete(
+        config, "Instructions", "Data", 120, {"type": "object"}, key
+    )
+    assert text == "{}"
+    assert metadata["provider"] == "OpenAI Compatible"
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("reason", ["length", "error", ""])
-async def test_incomplete_ollama_analysis_never_calls_openai(monkeypatch, reason):
+async def test_incomplete_compatible_analysis_never_calls_openai(monkeypatch, reason):
     from deciflow import result_analysis
 
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-key")
@@ -294,23 +407,22 @@ async def test_incomplete_ollama_analysis_never_calls_openai(monkeypatch, reason
         {
             "resultsPerPage": 30,
             "runtimeOverrides": {
-                "ANALYSIS_PROVIDER": "Ollama",
-                "ANALYSIS_OLLAMA_MODEL": "local",
+                "ANALYSIS_PROVIDER": "OpenAI Compatible",
+                "ANALYSIS_COMPATIBLE_MODEL": "local",
+                "ANALYSIS_COMPATIBLE_ALIAS": "Ollama",
             },
         }
     )
     client = httpx.AsyncClient
 
     def respond(request):
-        assert request.url.host == "127.0.0.1"
-        if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "local"}]})
+        assert request.url.host == "host.docker.internal"
         return httpx.Response(
             200,
             json={
-                "done": True,
-                "done_reason": reason,
-                "message": {"content": "incomplete"},
+                "choices": [
+                    {"finish_reason": reason, "message": {"content": "incomplete"}}
+                ],
             },
         )
 
@@ -319,7 +431,7 @@ async def test_incomplete_ollama_analysis_never_calls_openai(monkeypatch, reason
         "AsyncClient",
         lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs),
     )
-    with pytest.raises(ValueError, match="did not complete"):
+    with pytest.raises(ValueError, match="no complete response"):
         await result_analysis.analyze_result({}, "en")
     with pytest.raises(ValueError, match="settings changed"):
         await result_analysis.analyze_result({}, "en", {"provider": "OpenAI"})

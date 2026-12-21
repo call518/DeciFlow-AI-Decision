@@ -77,14 +77,38 @@ FIELDS: dict[str, tuple[str, str, str, list[str] | None, str]] = {
 
 def load_overrides() -> dict[str, str]:
     """Read saved overrides without exposing credentials."""
-    records = load_records("settings", {"application": {"resultsPerPage": 30}})
-    return records.get("application", {}).get("runtimeOverrides", {})
+    return load_application_settings().get("runtimeOverrides", {})
+
+
+def load_application_settings() -> dict[str, Any]:
+    """Read a single settings snapshot, including server-only credentials."""
+    return load_records("settings", {"application": {"resultsPerPage": 30}})[
+        "application"
+    ]
+
+
+def compatible_key(settings: dict[str, Any], feature: str, endpoint: str) -> str:
+    """Use a saved credential only for the feature and address it belongs to."""
+    credential = settings.get("aiCredentials", {}).get(feature, {})
+    if credential.get("endpoint") == endpoint:
+        return credential["key"]
+    return ai_provider.DUMMY_API_KEY
+
+
+def ai_configuration(feature: str) -> tuple[dict[str, Any], str]:
+    """Read public AI settings and their bound key from one database snapshot."""
+    settings = load_application_settings()
+    config = ai_provider.configuration(
+        feature, effective_values(settings.get("runtimeOverrides", {}))
+    )
+    key = compatible_key(settings, feature, config["endpoint"])
+    return config, key
 
 
 def effective_values(overrides: dict[str, str] | None = None) -> dict[str, str]:
     """Resolve UI overrides, environment values, then built-in defaults."""
     saved = load_overrides() if overrides is None else overrides
-    return {
+    values = {
         **{
             key: saved.get(key, os.getenv(key, str(field[2])))
             for key, field in FIELDS.items()
@@ -94,11 +118,18 @@ def effective_values(overrides: dict[str, str] | None = None) -> dict[str, str]:
             for key, default in ai_provider.DEFAULTS.items()
         },
     }
+    for feature in ai_provider.FEATURES:
+        endpoint = saved.get(f"{feature}_OPENAI_ENDPOINT", ai_provider.OPENAI)
+        if values[f"{feature}_PROVIDER"] == "OpenAI" and endpoint != ai_provider.OPENAI:
+            # Require a fresh selection before a formerly custom URL becomes official.
+            values[f"{feature}_PROVIDER"] = ""
+    return values
 
 
 def configuration_description(language: str = "en") -> dict[str, Any]:
     """Return editable fields and safe environment-only information."""
-    overrides = load_overrides()
+    settings = load_application_settings()
+    overrides = settings.get("runtimeOverrides", {})
     values = effective_values(overrides)
     references: dict[str, str] = {}
     comments: list[str] = []
@@ -154,7 +185,14 @@ def configuration_description(language: str = "en") -> dict[str, Any]:
     return {
         "fields": fields,
         "ai": {key: values[key] for key in ai_provider.DEFAULTS},
-        "ollamaEndpoints": ai_provider.LOCAL_ENDPOINTS,
+        "compatibleDefault": ai_provider.COMPATIBLE_DEFAULT,
+        "compatibleKeys": {
+            feature: compatible_key(
+                settings, feature, values[f"{feature}_COMPATIBLE_ENDPOINT"]
+            )
+            != ai_provider.DUMMY_API_KEY
+            for feature in ai_provider.FEATURES
+        },
         "openaiEndpoint": ai_provider.OPENAI,
         "overrides": overrides,
         "environment": environment,
@@ -190,5 +228,8 @@ def validate_overrides(value: object) -> dict[str, str]:
     if selected.name == "jev" and not selected.api_key:
         raise ValueError("Configure JEV_API_KEY in .env before selecting Jev.")
     for feature in ai_provider.FEATURES:
+        key = f"{feature}_COMPATIBLE_ENDPOINT"
+        if key in overrides:
+            overrides[key] = ai_provider.compatible_endpoint(overrides[key])
         ai_provider.configuration(feature, values)
     return overrides

@@ -102,7 +102,12 @@ from deciflow.result_analysis import (
 )
 from deciflow.result_payload import compact_result
 from deciflow.result_store import close_result_store, open_result_store
-from deciflow.runtime_config import configuration_description, effective_values
+from deciflow.runtime_config import (
+    compatible_key,
+    configuration_description,
+    effective_values,
+    load_application_settings,
+)
 from deciflow.source_registry import (
     ensure_central_gov_source,
     ensure_local_gov_source,
@@ -231,8 +236,8 @@ async def handle_status(request: Request) -> Response:
             "engine": engine.name,
             "model": engine.model,
             "authenticationEnabled": os.getenv("OAUTH2_PROXY_ENABLED") == "true",
-            "analysis": ai_provider.configuration("ANALYSIS", runtime),
-            "authoring": ai_provider.configuration("CRITERIA", runtime),
+            "analysis": _ai_status("ANALYSIS", runtime),
+            "authoring": _ai_status("CRITERIA", runtime),
             "workingDirectory": str(Path.cwd()),
             "profiles": {key: value["label"] for key, value in PROFILES.items()},
             "chartDefaults": {
@@ -1729,6 +1734,13 @@ async def handle_settings(request: Request) -> Response:
         return _json(400, {"error": str(error)})
 
 
+def _ai_status(feature: str, runtime: dict[str, str]) -> Result | None:
+    try:
+        return ai_provider.configuration(feature, runtime)
+    except ValueError:
+        return None
+
+
 async def handle_ai_probe(request: Request) -> Response:
     """Check a supported endpoint on explicit user action without inference."""
     if not _allowed_origin(request):
@@ -1737,11 +1749,24 @@ async def handle_ai_probe(request: Request) -> Response:
         body = await request.json()
         if not isinstance(body, dict):
             raise TypeError
-        models = await ai_provider.probe(
-            body.get("provider", ""), body.get("endpoint", "")
-        )
+        provider = body.get("provider", "")
+        endpoint = body.get("endpoint", "")
+        key = ai_provider.DUMMY_API_KEY
+        if provider == ai_provider.OPENAI_COMPATIBLE:
+            feature = body.get("feature")
+            if feature not in ai_provider.FEATURES:
+                raise ValueError("Select an AI assistance feature.")
+            endpoint = ai_provider.compatible_endpoint(endpoint)
+            if "apiKey" in body:
+                key = ai_provider.api_key(body["apiKey"])
+            else:
+                settings = await anyio.to_thread.run_sync(load_application_settings)
+                key = compatible_key(settings, feature, endpoint)
+        models = await ai_provider.probe(provider, endpoint, key)
         return _json(200, {"models": models})
-    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+    except ValueError as error:
+        return _json(400, {"error": str(error)})
+    except (httpx.HTTPError, TimeoutError, KeyError, TypeError):
         return _json(
             400, {"error": "AI connection failed. Check the endpoint or API key."}
         )

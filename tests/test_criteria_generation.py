@@ -12,9 +12,23 @@ import pytest
 
 from deciflow import criteria_generation as generation
 from deciflow import server
+from deciflow.app_settings import save_settings
 from deciflow.config_store import load_records
 from deciflow.profiles import PROFILES
 from deciflow.source_registry import save_sources
+
+
+@pytest.fixture(autouse=True)
+def official_ai_provider(engine_environment):
+    save_settings(
+        {
+            "resultsPerPage": 30,
+            "runtimeOverrides": {
+                "CRITERIA_PROVIDER": "OpenAI",
+                "ANALYSIS_PROVIDER": "OpenAI",
+            },
+        }
+    )
 
 
 @pytest.fixture
@@ -134,9 +148,14 @@ async def test_generate_then_save_and_reload(
     PROFILES.clear()
     monkeypatch.setenv("OPENAI_API_KEY", "private-test-key")
     if model:
-        monkeypatch.setattr(
-            "deciflow.runtime_config.load_overrides",
-            lambda: {"CRITERIA_OPENAI_MODEL": model},
+        save_settings(
+            {
+                "resultsPerPage": 30,
+                "runtimeOverrides": {
+                    "CRITERIA_PROVIDER": "OpenAI",
+                    "CRITERIA_OPENAI_MODEL": model,
+                },
+            }
         )
     original_client = httpx.AsyncClient
     calls = []
@@ -869,27 +888,32 @@ async def test_ollama_structured_generation_and_independent_review(
     monkeypatch: pytest.MonkeyPatch, generated: dict[str, Any]
 ) -> None:
     from deciflow import result_analysis
-    from deciflow.app_settings import save_settings
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    overrides = {"CRITERIA_PROVIDER": "Ollama", "CRITERIA_OLLAMA_MODEL": "local:4b"}
+    overrides = {
+        "CRITERIA_PROVIDER": "OpenAI Compatible",
+        "CRITERIA_COMPATIBLE_ALIAS": "Ollama Criteria",
+        "ANALYSIS_PROVIDER": "OpenAI",
+        "CRITERIA_COMPATIBLE_MODEL": "local:4b",
+    }
     save_settings({"resultsPerPage": 30, "runtimeOverrides": overrides})
     assert not result_analysis.analysis_configuration()["available"]
     client = httpx.AsyncClient
     calls = []
 
     def respond(request: httpx.Request) -> httpx.Response:
-        assert "authorization" not in request.headers
-        assert request.url.host == "127.0.0.1"
+        assert request.headers["authorization"] == "Bearer dummy"
+        assert request.url.host == "host.docker.internal"
         calls.append(request.url.path)
-        if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "local:4b"}]})
         body = json.loads(request.content)
-        assert request.url.path == "/api/chat" and body["stream"] is False
+        assert request.url.path == "/v1/chat/completions"
         assert body["model"] == "local:4b"
-        if "format" in body:
+        if "response_format" in body:
             assert (
-                body["format"]["properties"]["profile"] == generation.GENERATION_SCHEMA
+                body["response_format"]["json_schema"]["schema"]["properties"][
+                    "profile"
+                ]
+                == generation.GENERATION_SCHEMA
             )
             text = json.dumps(
                 {"analysisPurpose": "Evaluate status", "profile": generated}
@@ -901,11 +925,12 @@ async def test_ollama_structured_generation_and_independent_review(
             200,
             json={
                 "model": "local:4b",
-                "done": True,
-                "done_reason": "stop",
-                "message": {"content": text},
-                "prompt_eval_count": 5,
-                "eval_count": 4,
+                "choices": [{"finish_reason": "stop", "message": {"content": text}}],
+                "usage": {
+                    "prompt_tokens": 5,
+                    "completion_tokens": 4,
+                    "total_tokens": 9,
+                },
             },
         )
 
@@ -916,13 +941,18 @@ async def test_ollama_structured_generation_and_independent_review(
     )
     draft = await generation.generate_criteria({"samples": ["Synthetic"]})
     assert draft["profile"]["defaultDecision"] == "status"
-    overrides.update(ANALYSIS_PROVIDER="Ollama", ANALYSIS_OLLAMA_MODEL="local:4b")
+    overrides.update(
+        ANALYSIS_PROVIDER="OpenAI Compatible",
+        ANALYSIS_COMPATIBLE_ALIAS="Ollama Analysis",
+        ANALYSIS_COMPATIBLE_MODEL="local:4b",
+    )
     save_settings({"resultsPerPage": 30, "runtimeOverrides": overrides})
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     report = await result_analysis.analyze_result({"input": "test"}, "ko")
     assert report["analysis"] == "판정 검토"
     assert report["metadata"]["usage"]["total_tokens"] == 9
-    assert calls == ["/api/tags", "/api/chat"] * 2
+    assert report["metadata"]["alias"] == "Ollama Analysis"
+    assert calls == ["/v1/chat/completions"] * 2
 
 
 @pytest.mark.anyio

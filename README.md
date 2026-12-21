@@ -137,7 +137,8 @@ See [Task recovery](docs/tasks.md#recovery-after-a-server-restart) and
 
 - **Interface language** — Choose English or 한국어 in **Settings → Configurations → User Interface**. DeciFlow remembers the choice in this browser and uses it for new AI Analysis windows.
 - **AI Analysis:** review a selected result against its saved input and Criteria
-  in a movable, resizable popup window. Choose OpenAI or local Ollama independently in **Configurations → AI Assistance**. See [result analysis](docs/results.md#ai-analysis).
+  in a movable, resizable popup window. Choose OpenAI or an OpenAI-compatible server such as Ollama
+  independently in **Configurations → AI Assistance**. See [result analysis](docs/results.md#ai-analysis).
 - **Flexible decisions:** combine category choices, probability-weighted scores, and
   yes/no probabilities. System profiles cover Normal, Warning, Error, Security,
   Other, urgency, and work-ticket probability.
@@ -153,8 +154,8 @@ See [Task recovery](docs/tasks.md#recovery-after-a-server-restart) and
   percentiles. Filtering and pagination do not change run metrics.
 - **Controlled automation:** Python Actions, recorded execution errors, reusable
   settings, reference checks, and confirmation for destructive maintenance.
-- **AI-assisted Criteria:** draft or revise profiles with OpenAI or local Ollama after reviewing
-  sample data. Only OpenAI incurs OpenAI API charges.
+- **AI-assisted Criteria:** draft or revise profiles with OpenAI, an OpenAI-compatible server,
+  or Ollama after reviewing sample data.
   See [Criteria](docs/criteria.md#generate-criteria-with-ai).
 
 ## Example Applications

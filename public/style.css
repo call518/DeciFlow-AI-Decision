@@ -1664,7 +1664,7 @@ button.danger:hover:not(:disabled) { background: #9c3028; border-color: #9c3028;
   max-width: 100%;
 }
 .criteria-section textarea { font: inherit; }
-.criteria-section label { font-size: 13px; font-weight: 600; }
+.criteria-section label, .ai-model { font-size: 13px; font-weight: 600; }
 .criteria-section input[type="checkbox"] { padding: 0; }
 
 .criteria-help { display: block; margin: 0; color: #607d80; font-size: 11px; font-weight: 400; line-height: 1.5; white-space: normal; overflow-wrap: anywhere; }
@@ -1745,13 +1745,23 @@ a.quiet[aria-disabled="true"] { opacity: .5; cursor: default; pointer-events: no
 
 .runtime-section { margin: 18px 0; }
 .runtime-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 14px; }
+.ai-settings > .runtime-field { width: min(100%, 34rem); }
 .ai-feature, .ai-probe { grid-column: 1 / -1; }
 .ai-feature { font-size: 14px; }
 .ai-settings + .ai-settings { border-top: 1px solid #dce6df; }
 .ai-probe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ai-settings .runtime-field select { width: min(100%, 22rem); }
-.ai-settings .runtime-field select[id$="-provider"] { width: 12rem; }
+.ai-settings .runtime-field select { width: 100%; }
+.ai-settings :is(select[id$="-provider"], input[id$="-alias"]) { width: 50%; }
 .ai-settings input[type="number"] { width: 7rem; }
+.ai-address, .ai-key-controls { display: grid; align-content: start; gap: 5px; }
+.ai-address > button, .ai-key-controls > button { justify-self: start; white-space: nowrap; }
+.ai-key-controls { margin-top: 5px; }
+.ai-model { display: grid; align-content: start; gap: 5px; }
+.ai-model-picker { position: relative; min-width: 0; }
+.ai-model-picker > summary { cursor: pointer; padding: 10px; border: 1px solid #dce6df; border-radius: 6px; background: #fff; overflow-wrap: anywhere; }
+.ai-model-picker > .ai-model-popover { grid-template-columns: minmax(0, 1fr); width: 100%; max-height: none; box-sizing: border-box; padding: 5px; overflow: visible; }
+.ai-model-picker.opens-up > .ai-model-popover { top: auto; bottom: calc(100% + 4px); }
+.ai-model-options { max-height: max(120px, 50vh); overflow-y: auto; }
 .runtime-field { min-width: 0; }
 .runtime-field select { width: 12rem; }
 .runtime-field #results-per-page, .runtime-field input[inputmode="numeric"] { width: 7rem; }
