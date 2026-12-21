@@ -206,7 +206,7 @@ async def test_sftp_realtime_discovery_append_rotation_and_stop(
 
     async def handle_paths(
         sftp: asyncssh.SFTPClient, pattern: str
-    ) -> dict[str, asyncssh.SFTPAttrs]:
+    ) -> dict[str, tuple[asyncssh.SFTPAttrs, list[str]]]:
         paths = await original(sftp, pattern)
         scanned.set()
         return paths
@@ -510,13 +510,19 @@ async def test_remote_deleted_glob_watchers_close_without_losing_partial_events(
     original = remote_sources._chunks
 
     async def handle_chunks(
-        sftp: asyncssh.SFTPClient, path: str, spec: Result, **kwargs: Any
+        sftp: asyncssh.SFTPClient,
+        path: str,
+        patterns: list[str],
+        spec: Result,
+        **kwargs: Any,
     ) -> AsyncIterator[Result]:
         opened.add(path)
         if len(opened) == 20:
             ready.set()
         try:
-            async with aclosing(original(sftp, path, spec, **kwargs)) as stream:
+            async with aclosing(
+                original(sftp, path, patterns, spec, **kwargs)
+            ) as stream:
                 async for record in stream:
                     yield record
         finally:
@@ -579,7 +585,14 @@ async def test_remote_multiline_paths_share_connection_and_deduplicate(
     spec = {**ssh_source, "path": "/logs/*.log\n/logs/first.log\n/logs/second.txt"}
     rows = [row async for row in remote_sources.read_remote(spec)]
     assert sorted(row["input"] for row in rows) == ["first", "second"]
-    assert all(len(row["sourcePatterns"]) == 3 for row in rows)
+    patterns = {row["input"]: row["sourcePatterns"] for row in rows}
+    assert patterns == {
+        "first": [
+            source_pattern({**spec, "path": "/logs/*.log"}),
+            source_pattern({**spec, "path": "/logs/first.log"}),
+        ],
+        "second": [source_pattern({**spec, "path": "/logs/second.txt"})],
+    }
     with pytest.raises(ValueError, match="absolute POSIX"):
         save_sources([{**load_sources()[0], "path": "/logs/*.log\nrelative.log"}])
 
@@ -596,9 +609,17 @@ async def test_remote_multiline_realtime_discovers_each_pattern(
         try:
             await asyncio.sleep(0.4)
             (directory / "new.txt").write_text("new text\n")
-            assert (await asyncio.wait_for(pending, 5))["input"] == "new text"
+            row = await asyncio.wait_for(pending, 5)
+            assert row["input"] == "new text"
+            assert row["sourcePatterns"] == [
+                source_pattern({**spec, "path": "/logs/*.txt"})
+            ]
             (directory / "new.log").write_text("new log\n")
-            assert (await asyncio.wait_for(anext(stream), 5))["input"] == "new log"
+            row = await asyncio.wait_for(anext(stream), 5)
+            assert row["input"] == "new log"
+            assert row["sourcePatterns"] == [
+                source_pattern({**spec, "path": "/logs/*.log"})
+            ]
         finally:
             pending.cancel()
             await asyncio.gather(pending, return_exceptions=True)
@@ -688,3 +709,40 @@ async def test_registry_rejects_stale_browser_save(
         stale = await client.put(endpoint, json=values, headers=headers)
         assert stale.status_code == 412
         assert (await client.post(endpoint)).headers["etag"] == first.headers["etag"]
+
+
+@pytest.mark.anyio
+async def test_latest_sftp_multiple_files(
+    ssh_source: Result, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from deciflow.latest import select_latest
+
+    scanned = asyncio.Event()
+    scan = remote_sources._scan
+
+    async def signal(sftp, pattern):
+        result = await scan(sftp, pattern)
+        scanned.set()
+        return result
+
+    monkeypatch.setattr(remote_sources, "_scan", signal)
+    stream = remote_sources.read_remote(
+        {**ssh_source, "latestOnly": True, "chunkEvents": 2}, live=True
+    )
+    async with asyncio.timeout(10), aclosing(select_latest(stream)) as records:
+        pending = asyncio.create_task(anext(records))
+        await scanned.wait()
+        root = ssh_source["root"] / "logs"
+        root.mkdir()
+        a, b = root / "a.log", root / "b.log"
+        a.write_text("skip\n가\n나\npartial")
+        b.write_text("skip\nx\ny\n")
+        first = await pending
+        second = await anext(records)
+        assert {first["input"], second["input"]} == {"가\n나", "x\ny"}
+        assert first["skippedBytes"] == second["skippedBytes"] == 5
+        with a.open("a") as f:
+            f.write(" end\n")
+        assert (await anext(records))["input"] == "partial end"
+        b.write_text("1\n2\n")
+        assert (await anext(records))["input"] == "1\n2"

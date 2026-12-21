@@ -249,6 +249,34 @@ test('Tasks expose Manual Batch, Cron Batch and Realtime without Paste', async (
   assert.equal(nodes.get('task-resume-field').hidden,false);
 });
 
+test('Realtime policy is saved, shown for the frozen run and excluded from Batch',async()=>{
+  const {nodes,context}=workspace([]);
+  await vm.runInContext('handleEditTask()',context);
+  const policy=nodes.get('task-policy'),mode=nodes.get('source-mode');
+  assert.equal(policy.value,'all');
+  assert.equal(nodes.get('task-policy-field').hidden,true);
+  mode.value='realtime';mode.onchange();
+  assert.equal(nodes.get('task-policy-field').hidden,false);
+  policy.value='latest';policy.onchange();
+  assert.match(nodes.get('task-mode-note').textContent,/skipped without decisions/);
+  let saved;
+  context.fetch=async(path,options)=>{
+    if(path==='/api/tasks')saved=JSON.parse(options.body);
+    return {ok:true,json:async()=>({tasks:[],hosts:[],references:[]})};
+  };
+  await nodes.get('task-form').onsubmit({preventDefault(){}});
+  assert.equal(saved.processingPolicy,'latest');
+  vm.runInContext("renderResultContext('Run','2026-10-20T00:00:00Z','test',{mode:'realtime',processingPolicy:'latest'},{skippedBytes:2048})",context);
+  const info=nodes.get('result-context').children[2].children;
+  assert.equal(info[2].textContent,'Latest Only');
+  assert.match(info[3].textContent,/2,048 B/);
+  await vm.runInContext("handleEditTask({id:'test',sources:[],mode:'realtime',processingPolicy:'latest'})",context);
+  assert.equal(policy.value,'latest');
+  mode.value='batch';mode.onchange();
+  await nodes.get('task-form').onsubmit({preventDefault(){}});
+  assert.ok(!('processingPolicy' in saved));
+});
+
 test('Task saves registered Source settings without starting a run', async () => {
   const {nodes,context}=workspace([]);await vm.runInContext('handleEditTask()',context);
   nodes.get('task-name').value='Nightly logs';nodes.get('task-trigger').value='cron';nodes.get('task-cron').value='0 2 * * *';nodes.get('task-timezone').value='Asia/Seoul';
@@ -2714,7 +2742,7 @@ test('Task Monitor labels Source, type and optional Action without Host details'
   assert.equal(card.children.length,4);
   assert.deepEqual(card.children[1].children.map(node=>node.textContent),['Enabled','Stopped']);
   assert.equal(card.children[2].textContent,'Source: System Logs · Source Hosts: 1');
-  assert.equal(card.children[3].textContent,'Type: Remote File (SSH) / Mode: Realtime / Action: ElasticSearch');
+  assert.equal(card.children[3].textContent,'Type: Remote File (SSH) / Mode: Realtime · Process All / Action: ElasticSearch');
   card.getBoundingClientRect=()=>({left:20,top:20,bottom:100});
   card.onfocus();
   assert.match(nodes.get('task-monitor-tooltip').children[2].textContent,/Source Hosts \(1\):\nOracle/);
@@ -2724,7 +2752,7 @@ test('Task Monitor labels Source, type and optional Action without Host details'
   assert.doesNotMatch(card.children[3].textContent,/Oracle|Host:/);
   vm.runInContext("registeredSources=[{id:'local',name:'DeciFlow',type:'local'}];registeredTasks[0].sources=[{sourceId:'local',actionId:''}];renderTaskMonitor()",context);
   assert.equal(nodes.get('running-tasks').children[0].children[0].children[2].textContent,'Source: DeciFlow · Source Hosts: 1');
-  assert.equal(nodes.get('running-tasks').children[0].children[0].children[3].textContent,'Type: Local File / Mode: Realtime / Action: None');
+  assert.equal(nodes.get('running-tasks').children[0].children[0].children[3].textContent,'Type: Local File / Mode: Realtime · Process All / Action: None');
 });
 
 

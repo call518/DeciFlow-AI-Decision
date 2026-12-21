@@ -355,7 +355,7 @@ function handleConfirmDelete(kind, name, description, identity=name) {
 
 const expandedJson = new WeakSet();
 function orderedResult(result) {
-  const metadata = ['requestedAt', 'decidedAt', 'schemaVersion', 'eventId', 'engine', 'engineConnection', 'requestedModel', 'source', 'sourceId', 'sourceName', 'sourceType', 'sourceHosts', 'deciflowHost', 'hostId', 'hostName', 'hostAddress', 'hostPort', 'sourceFailure', 'chunkSequence', 'sourcePatterns', 'line', 'lineEnd', 'lineCount', 'eventCount', 'profile', 'chunkEvents', 'incomplete', 'elapsedMs', 'requestBytes', 'inputBudget', 'httpStatus', 'responseContentType', 'responseHeaders', 'responseValidationError', 'action', 'actionExecution'];
+  const metadata = ['requestedAt', 'decidedAt', 'schemaVersion', 'eventId', 'engine', 'engineConnection', 'requestedModel', 'source', 'sourceId', 'sourceName', 'sourceType', 'sourceHosts', 'deciflowHost', 'hostId', 'hostName', 'hostAddress', 'hostPort', 'sourceFailure', 'chunkSequence', 'sourcePatterns', 'line', 'lineEnd', 'lineCount', 'eventCount', 'skippedBytes', 'profile', 'chunkEvents', 'incomplete', 'elapsedMs', 'requestBytes', 'inputBudget', 'httpStatus', 'responseContentType', 'responseHeaders', 'responseValidationError', 'action', 'actionExecution'];
   return Object.fromEntries([
     ...metadata.filter(key => Object.hasOwn(result, key)).map(key => [key, result[key]]),
     ...Object.entries(result).filter(([key]) => !metadata.includes(key)),
@@ -1007,8 +1007,11 @@ let monitorSelection = 0;
 let followLatestTask = true;
 let monitoringReady = false;
 
+function processingPolicyLabel(settings) {
+  return t(settings.processingPolicy==='latest'?'tasks.latestOnly':'tasks.processAll');
+}
 function taskExecution(task) {
-  return task.mode === 'realtime' ? t('tasks.realtime', { startup: task.resumeOnRestart ? t('tasks.startIfNoRecoverableRun') : '' }) : task.cron ? t('tasks.batch', { cron: task.cron, timezone: task.timezone }) : t('tasks.batchManual');
+  return task.mode === 'realtime' ? t('tasks.realtime', { startup: task.resumeOnRestart ? t('tasks.startIfNoRecoverableRun') : '' })+' · '+processingPolicyLabel(task) : task.cron ? t('tasks.batch', { cron: task.cron, timezone: task.timezone }) : t('tasks.batchManual');
 }
 function taskTime(value, timezone = 'UTC') {
   return value ? new Date(value).toLocaleString(language==='en'?'en-GB':language, {timeZone:timezone,hour12:false}) : '—';
@@ -1062,7 +1065,7 @@ function renderTaskMonitor() {
     const state=task.starting?'starting':run?.state || (task.activeRun?'running':'idle');
     button.className+=` monitor-card-${state}`;
     const name=element('strong',task.name,'monitor-task-name');
-    const mode=task.mode==='realtime'?t('common.realtime'):task.cron?t('tasks.batchCron'):t('tasks.batchManual');
+    const mode=task.mode==='realtime'?t('common.realtime')+' · '+processingPolicyLabel(task.activeRun?.settings || task):task.cron?t('tasks.batchCron'):t('tasks.batchManual');
     const definitions=(task.sources || []).map(source=>{
       const snapshot=run?.settings?.sources?.find(item=>item.sourceId===source.sourceId);
       const definition=registeredSources.find(item=>item.id===source.sourceId) || snapshot;
@@ -1210,7 +1213,10 @@ function handleTaskMode() {
   $('task-trigger-field').hidden=realtime;
   for(const id of ['task-cron-field','task-timezone-field'])$(id).hidden=!cron;
   $('task-resume-field').hidden=!realtime;
-  $('task-mode-note').textContent=realtime ? t('tasks.realtimeWatchesNewLinesActiveExecutionsRecover') : cron ? t('tasks.eachScheduledBatchReadsFilesFromThe') : t('tasks.manualBatchReadsFilesFromTheBeginning');
+  $('task-policy-field').hidden=!realtime;
+  const latest=realtime && $('task-policy').value==='latest';
+  $('task-mode-note').className=latest?'caption connection-warning':'caption';
+  $('task-mode-note').textContent=realtime ? t(latest?'tasks.latestHelp':'tasks.allHelp')+' '+t('tasks.realtimeWatchesNewLinesActiveExecutionsRecover') : cron ? t('tasks.eachScheduledBatchReadsFilesFromThe') : t('tasks.manualBatchReadsFilesFromTheBeginning');
 }
 const editUsageNotes = new Map();
 function handleEditUsage(kind, identity, container) {
@@ -1237,6 +1243,7 @@ async function handleEditTask(task=null) {
   handleCloseTask();editingTask=task?.id || '';
   $('task-registry').hidden=true;$('task-editor').hidden=false;
   $('task-editor-title').textContent=task?t('tasks.editTask'):t('tasks.addTask');$('task-name').value=task?.name || '';
+  $('task-policy').value=task?.processingPolicy || 'all';
   $('source-mode').value=task?.mode || 'batch';$('task-trigger').value=task?.cron?'cron':'manual';
   $('task-cron').value=task?.cron || '';$('task-timezone').value=task?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   handleEditUsage('Task',task?.id,$('task-editor'));
@@ -1253,6 +1260,7 @@ $('task-form').onsubmit=async event=>{
     const mode=$('source-mode').value;
     const sources=sourceRows.filter(source=>source.path).map(({path,profile,size,action,hostIds})=>({sourceId:path,profile:profile.value,chunkEvents:Number(size.value),actionId:action.value,...(hostIds?.length?{hostIds:[...hostIds]}:{})}));
     const task={...(editingTask?{id:editingTask}:{}),name:$('task-name').value,mode,sources,cron:mode==='batch' && $('task-trigger').value==='cron'?$('task-cron').value:'',timezone:$('task-timezone').value || 'UTC',enabled:$('task-enabled').checked,resumeOnRestart:mode==='realtime' && $('task-resume').checked};
+    if(mode==='realtime')task.processingPolicy=$('task-policy').value;
     const response=await fetch('/api/tasks',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(task)});
     const data=await readApiJsonResponse(response);if(!response.ok)throw new Error(data.error);
     registeredTasks=data.tasks;handleCloseTask();handleWriteRoute('/tasks');renderTasks();handleMessage('task-message',t('tasks.taskSavedChangesApplyToNewRuns'));
@@ -2953,6 +2961,7 @@ function render(updateList = true, incremental = false) {
       if(result.hostName)fields.push([t('common.host'),`${result.hostName} (${result.hostAddress}:${result.hostPort})`]);
       fields.push([t('common.source'),`${result.source}${result.sourceFailure ? '' : ` · ${realtime ? t('results.observed') : t('results.file')} ${t('results.lines',{count:multiple?2:1})} ${multiple ? `${result.line}–${end}` : result.line}${result.recordNumber?t('results.jsonlRecord', { number: result.recordNumber }):''}${result.incomplete ? t('results.incompleteLineAtRotation') : ''}`}`]);
     }
+    if(Number.isInteger(result.skippedBytes))fields.push([t('tasks.skippedData'),result.skippedBytes.toLocaleString(language)+' B']);
     if (result.profile) {
       const count=result.eventCount || 1;
       fields.push([t('common.criteria'),t('results.chunkMax', { profile: result.profileLabel || profileLabels[result.profile] || result.profile, total: count, unit: t('results.events',{count}), maximum: result.chunkEvents || 1 })]);
@@ -3031,6 +3040,7 @@ $('pause-updates').onclick = () => {
   else { pausedOrder = []; render(); }
 };
 $('source-mode').onchange = handleTaskMode;
+$('task-policy').onchange = handleTaskMode;
 $('task-trigger').onchange = handleTaskMode;
 async function handleRestoreJob() {
   if (busy || restoringJob) return;
@@ -3056,11 +3066,18 @@ async function handleRestoreJob() {
 function runEngineMetadata(settings = {}) {
   return {engine: {laya: 'Laya', jev: 'Jev'}[settings.engine] || settings.engine || t('results.notRecorded'), model: settings.model || t('results.notRecorded')};
 }
-function renderResultContext(name,startedAt,id,settings = {}) {
+function renderResultContext(name,startedAt,id,settings = {},counts = {}) {
   const title=element('strong',name,'result-task-name');
   const metadata=runEngineMetadata(settings);
   const details=element('span','', 'run-engine-context');
   details.append(runStateBadge,element('span',t('results.runEngineRequestedModel', { engine: metadata.engine, model: metadata.model }),'run-engine-details'));
+  if(settings.mode==='realtime'){
+    details.append(element('span',processingPolicyLabel(settings),'run-engine-details'));
+    if(settings.processingPolicy==='latest'){
+      const bytes=counts.skippedBytes ?? 0;
+      details.append(element('span',t('tasks.skippedData')+' · '+bytes.toLocaleString(language)+' B',bytes?'connection-warning':'caption'));
+    }
+  }
   $('result-context').replaceChildren(title,element('span',t('results.startedUTCRun', { startedAt: taskTime(startedAt), runId: id })),details);
 }
 async function readApiJsonResponse(response,path=response.url || t('results.apiRequest')) {
@@ -3086,7 +3103,7 @@ async function handleProcessing(job) {
   pagedView=null;
   if (busy) return;
   const sources = job.settings.sources || [];
-  renderResultContext(job.settings.taskName || registeredTasks.find(task=>task.id===job.settings.taskId)?.name || t('results.taskExecution'),job.startedAt,job.jobId,job.settings);
+  renderResultContext(job.settings.taskName || registeredTasks.find(task=>task.id===job.settings.taskId)?.name || t('results.taskExecution'),job.startedAt,job.jobId,job.settings,job.counts);
   sourceMode = job.settings.mode;
   busy = true;
   renderTaskMonitor();
@@ -3697,7 +3714,7 @@ async function handleRefreshResults(reset=false,poll=false) {
     if(page===0)view.through=data.sequence;
     if(page===0)view.snapshotTotal=completed;
   }
-  renderResultContext(snapshot.settings.taskName || t('results.taskExecution'),snapshot.startedAt,view.id,snapshot.settings);
+  renderResultContext(snapshot.settings.taskName || t('results.taskExecution'),snapshot.startedAt,view.id,snapshot.settings,snapshot.counts);
   handleRunProgress(activeJobState,snapshot.settings.mode);
   render(false,true);handleSyncRunRoute(poll);
 }
@@ -3749,7 +3766,7 @@ async function handlePagedProcessing(job) {
   if(busy)return;
   handleResetChart();
   if(globalThis.history?.pushState)expandedResultDetails.clear();
-  renderResultContext(job.settings.taskName || registeredTasks.find(task=>task.id===job.settings.taskId)?.name || t('results.taskExecution'),job.startedAt,job.jobId,job.settings);
+  renderResultContext(job.settings.taskName || registeredTasks.find(task=>task.id===job.settings.taskId)?.name || t('results.taskExecution'),job.startedAt,job.jobId,job.settings,job.counts);
   const requestedRoute=routeLocation();
   busy=true;total=null;activeJobId=job.jobId;activeJobState=job.state;rememberJob(activeJobId);
   activeRequest=new AbortController();const controller=activeRequest;

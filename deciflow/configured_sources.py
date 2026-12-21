@@ -10,6 +10,7 @@ import anyio
 
 from deciflow.chunks import source_records
 from deciflow.classifier import Result
+from deciflow.latest import follow_latest
 from deciflow.source_settings import resolve_configured_sources
 from deciflow.sources import follow_file, merge_batch, read_file
 
@@ -22,12 +23,16 @@ async def _source_chunks(
     from_start: bool = False,
     removed: asyncio.Event | None = None,
 ) -> AsyncGenerator[Result, None]:
-    source = (
-        follow_file(path, from_start=from_start, removed=removed)
-        if live
-        else read_file(path)
-    )
-    async with aclosing(source_records(source, spec, live=live)) as records:
+    if live and spec.get("latestOnly"):
+        stream = follow_latest(str(path), spec, str(path), from_start, removed)
+    else:
+        source = (
+            follow_file(path, from_start=from_start, removed=removed)
+            if live
+            else read_file(path)
+        )
+        stream = source_records(source, spec, live=live)
+    async with aclosing(stream) as records:
         async for record in records:
             yield {
                 **record,

@@ -795,3 +795,108 @@ async def test_sample_decision_requires_engine_confirmation_and_never_runs_task(
         assert response.json()["engine"] == engine
     assert calls == ["one"]
     assert not task_runs(task["id"]) and not JOBS
+
+
+async def test_processing_policy_validation(task_setup: Result) -> None:
+    task = task_setup["task"]
+    assert "processingPolicy" not in task
+    with pytest.raises(ValueError, match="policy"):
+        save_task({**task, "processingPolicy": "latest"})
+    with pytest.raises(ValueError, match="policy"):
+        save_task({**task, "mode": "realtime", "processingPolicy": "bad"})
+    assert save_task({**task, "mode": "realtime"})["processingPolicy"] == "all"
+
+
+@pytest.mark.parametrize("engine", ["laya", "jev"])
+async def test_latest_policy_pause_and_skip(
+    task_setup: Result, monkeypatch: pytest.MonkeyPatch, engine: str
+) -> None:
+    monkeypatch.setenv("DECISION_ENGINE", engine)
+    monkeypatch.setenv(f"{engine.upper()}_CONCURRENCY", "2")
+    calls = []
+
+    async def classify(text, *args):
+        calls.append(text)
+        return {"category": "normal", "review": False}
+
+    monkeypatch.setattr(server, "classify_log", classify)
+    task = save_task(
+        {**task_setup["task"], "mode": "realtime", "processingPolicy": "latest"}
+    )
+    run = await server.launch_task(task, "manual")
+    assert run["settings"]["processingPolicy"] == "latest"
+    job = JOBS[run["jobId"]]
+    path = task_setup["path"]
+    async with asyncio.timeout(6):
+        while not job.store.checkpoints(job.id):
+            await asyncio.sleep(0.02)
+        await job.pause()
+        with path.open("a") as f:
+            f.write("three\nfour\n")
+        await asyncio.sleep(0.4)
+        assert not calls
+        with path.open("a") as f:
+            f.write("five\n")
+        await job.resume()
+        while not job.counts["completed"]:
+            await asyncio.sleep(0.02)
+        await asyncio.sleep(0.35)
+        assert calls == ["five"]
+        await job.stop()
+        assert task_runs(task["id"])[0]["counts"]["skippedBytes"] == len(
+            b"three\nfour\n"
+        )
+
+
+async def test_latest_refreshes_after_both_slots_are_busy(
+    task_setup: Result, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DECISION_ENGINE", "laya")
+    monkeypatch.setenv("LAYA_CONCURRENCY", "2")
+    entered: asyncio.Queue[str] = asyncio.Queue()
+    release = asyncio.Event()
+
+    async def classify(text: str, *args: object) -> Result:
+        entered.put_nowait(text)
+        await release.wait()
+        return {"category": "normal", "review": False}
+
+    monkeypatch.setattr(server, "classify_log", classify)
+    task = task_setup["task"]
+    task["sources"][0]["chunkEvents"] = 2
+    task = save_task({**task, "mode": "realtime", "processingPolicy": "latest"})
+    job = JOBS[(await server.launch_task(task, "manual"))["jobId"]]
+
+    def append(text: str) -> None:
+        with task_setup["path"].open("a") as file:
+            file.write(text)
+
+    async with asyncio.timeout(8):
+        while not job.store.checkpoints(job.id):
+            await asyncio.sleep(0.02)
+        append("a\nb\n")
+        assert await entered.get() == "a\nb"
+        append("c\nd\n")
+        assert await entered.get() == "c\nd"
+        append("skip1\nskip2\n")
+        await asyncio.sleep(0.35)
+        append("e\nf\n")
+        release.set()
+        assert await entered.get() == "e\nf"
+        while job.counts["completed"] < 3:
+            await asyncio.sleep(0.02)
+        await asyncio.sleep(0.35)
+        assert entered.empty()
+        await job.stop()
+        assert job.counts["skippedBytes"] == 12
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app),
+        base_url="http://localhost",
+        headers={"Origin": "http://localhost"},
+    ) as client:
+        response = await client.post(f"/api/jobs/{job.id}/export")
+    assert response.status_code == 200
+    export = response.json()
+    assert export["processingPolicy"] == "latest"
+    assert export["runSkippedBytes"] == 12
+    assert sum(row["skippedBytes"] for row in export["results"]) == 12

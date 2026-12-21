@@ -192,6 +192,10 @@ class Job:
             self.error = event["error"]
         if event["type"] == "result":
             self.counts["completed"] += 1
+            if "skippedBytes" in event["result"]:
+                self.counts["skippedBytes"] = (
+                    self.counts.get("skippedBytes", 0) + event["result"]["skippedBytes"]
+                )
             if event["result"].get("error"):
                 self.counts["failed"] += 1
             if event["result"].get("actionExecution", {}).get("status") == "failed":

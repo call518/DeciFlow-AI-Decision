@@ -24,11 +24,11 @@ A Source assignment can be set to **None** to temporarily release its dependency
 | --- | --- |
 | Batch / Manual | Read matching files from the beginning once, then finish. Run again explicitly. |
 | Batch / Cron | Repeat using a five-field expression and explicit IANA timezone, e.g. `0 9 * * *`, `Asia/Seoul`. The Enabled switch controls whether the Task can run. |
-| Realtime | Follow new lines continuously until Stop. Existing content is skipped; new/replacement files start at the beginning. Active executions recover after restart; an optional startup setting starts a new run when none can be recovered. |
+| Realtime | Follow new lines continuously until Stop. Existing content is skipped; new/replacement files use the selected processing policy. Active executions recover after restart; an optional startup setting starts a new run when none can be recovered. |
 
 - Every new Batch Run rereads files and can repeat Actions for the same events. An interrupted active run instead recovers its saved position under the same ID. Stop cancels the current run.
 - Disabling a Task also stops its current run and blocks manual Run, cron, and automatic restart. Enabling does not immediately start a run; use Run or wait for the next cron occurrence. Missed schedules during server downtime are not replayed.
-- Recoverable Realtime executions continue from saved positions, including downtime lines still present in the original files. The optional startup setting starts a new run only when there is no recoverable execution; that new run skips existing file content.
+- Recoverable Realtime executions continue from saved positions, applying the selected policy to downtime lines still present in the original files. The optional startup setting starts a new run only when there is no recoverable execution; that new run skips existing file content.
 
 Only one run of a Task can execute at a time. Overlapping manual starts are
 rejected; cron occurrences are recorded as Skipped. Different Tasks can run
@@ -172,13 +172,28 @@ Clicking Run in Tasks automatically opens Main to show the selected Task results
 - There is no cumulative cross-run dashboard. Pause/Resume and server restart recovery continue the existing run; Stop followed by Run does not. History shows 50 runs per page; this display limit is not a retention limit.
 
 
+## Realtime Processing Policy
+
+In **Tasks → Add Task / Edit → Mode → Realtime**, choose **Processing Policy**. The setting applies to all local and SSH files in the next run. Batch and Test Decision are unaffected.
+
+| Policy | When a decision slot opens |
+| --- | --- |
+| **Process All** (default) | Read new events in order, even when processing falls behind. |
+| **Latest Only** | Select up to Events/Chunk of the newest complete, nonempty new lines per file. Older pending events receive no decisions or Actions. |
+
+- With a limit of five and 100 new lines, Latest Only selects lines 96–100 in order. With two new lines, it submits only those two after about one second of inactivity plus polling delay. With no new lines, it waits. JSONL selects one complete record.
+- A fresh run starts at the end of existing files. Latest Only ignores incomplete lines at startup and rotation. Observed line numbers count selected lines. Use Process All when a brief incident must not be intentionally skipped.
+- Resume applies the same policy to the backlog. Restart recovery replays already reserved work before reading newer data. Changing the Task does not change an existing run.
+- **Skipped Data** sums byte ranges intentionally skipped for stored results. It excludes pre-run content and unmeasured losses during rotation or disconnection. Details show each chunk's `skippedBytes`. JSON exports include `processingPolicy` and, for Latest Only, `runSkippedBytes` for the whole run.
+- The Task API accepts `processingPolicy` values `all` (default) and `latest` for Realtime.
+
 ## Pause And Resume
 
 - One button in Tasks switches between **Pause / Resume** with the execution state. Click **Pause** to stop starting new records. **Pausing** means previously admitted decisions and Actions are still finishing; **Paused** means they have been stored.
 - **Resume** continues the same run, preserving results, reviews, counters, and the open source position. Stop also works while paused; a later Run starts a new execution. Paused runs still prevent overlapping manual or cron executions.
 - Other Tasks continue normally.
 
-- Both Batch and Realtime support Pause. Source readers can retain a bounded number of prefetched records; no growing full-file queue is created. Realtime data written while paused is read after Resume if the original file is still available.
+- Both Batch and Realtime support Pause. Source readers can retain a bounded number of prefetched records; no growing full-file queue is created. Process All reads Realtime data written while paused after Resume if the original file is still available.
 - Rotation, truncation, removal, or SSH interruption can cause gaps under existing source rules. Pause survives a DeciFlow server restart for checkpoint-enabled executions: they recover as Paused and wait for Resume.
 
 - **Elapsed:** includes paused intervals and server downtime.

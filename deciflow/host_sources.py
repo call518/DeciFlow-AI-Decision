@@ -5,7 +5,7 @@ from contextlib import aclosing
 
 from deciflow.classifier import Result
 from deciflow.remote_sources import read_remote
-from deciflow.source_registry import source_pattern
+from deciflow.source_registry import source_pattern, source_patterns
 from deciflow.sources import merge_batch
 
 
@@ -26,6 +26,9 @@ async def _read_source(
     try:
         async with aclosing(read_remote(spec, live=live)) as records:
             async for record in records:
+                if "_selectLatest" in record:
+                    yield {**record, **host_metadata(spec)}
+                    continue
                 sequence += 1
                 yield {**record, **host_metadata(spec), "chunkSequence": sequence}
     except (OSError, ValueError, UnicodeError) as error:
@@ -36,7 +39,7 @@ async def _read_source(
             "sourceName": spec["name"],
             "sourceType": "ssh",
             "source": source_pattern(spec),
-            "sourcePatterns": [source_pattern(spec)],
+            "sourcePatterns": source_patterns(spec),
             "profile": spec["profile"],
             "chunkEvents": spec["chunkEvents"],
             "input": "",

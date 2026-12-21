@@ -273,6 +273,9 @@ def save_task(value: object) -> Result:
     mode = value.get("mode")
     if mode not in {"batch", "realtime"}:
         raise ValueError("Select Batch or Realtime.")
+    policy = value.get("processingPolicy", "all")
+    if policy not in ("all", "latest") or (mode != "realtime" and policy != "all"):
+        raise ValueError("Invalid Realtime processing policy.")
     identities = value.get("sources")
     if not isinstance(identities, list) or any(
         not isinstance(item, dict) or not item.get("sourceId") for item in identities
@@ -339,6 +342,7 @@ def save_task(value: object) -> Result:
         "id": identity,
         "name": name.strip(),
         "mode": mode,
+        **({"processingPolicy": policy} if mode == "realtime" else {}),
         "cron": cron,
         "timezone": timezone,
         "enabled": enabled,
@@ -393,6 +397,11 @@ def record_unstarted_run(task: Result, state: str, trigger: str, error: str) -> 
         "taskId": task["id"],
         "taskName": task["name"],
         "mode": task["mode"],
+        **(
+            {"processingPolicy": task.get("processingPolicy", "all")}
+            if task["mode"] == "realtime"
+            else {}
+        ),
         "sources": [],
         "trigger": trigger,
     }

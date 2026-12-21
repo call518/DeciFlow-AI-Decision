@@ -271,6 +271,20 @@ async function exercise(command, origin, language) {
 
   await check(`document.querySelector("#task-list a")?.textContent === "${korean?'보기':'View'}"`);
   await click('#add-task');
+  await check('document.querySelector("#task-name").offsetWidth && document.querySelector("#task-policy-field").hidden');
+  await evaluate(`(() => {
+    for(const [id,value] of [['source-mode','realtime'],['task-policy','latest']]){
+      const field=document.getElementById(id);
+      field.value=value;
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  })()`);
+  await check('document.querySelector("#task-policy").offsetWidth && document.querySelector("#task-mode-note").classList.contains("connection-warning")');
+  assert.equal(await evaluate('document.querySelector("#task-policy option:checked").textContent'),korean?'최신 데이터만 처리':'Latest Only');
+  for(const width of [360,1440]){
+    await resize(width);
+    assert.ok(await evaluate('document.querySelector("#task-policy").getBoundingClientRect().right<=innerWidth && document.documentElement.scrollWidth<=innerWidth'));
+  }
   await click('#task-name');
   await command('Input.insertText', { text: 'Keep this draft' });
   await check('document.querySelector("#task-name").value === "Keep this draft"');

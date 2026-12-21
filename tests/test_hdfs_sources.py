@@ -81,7 +81,10 @@ async def test_frozen_manifest_dedup_and_jsonl(source: dict) -> None:
     rows = [row async for row in hdfs_sources.read_hdfs_sources([spec])]
     assert len(rows) == 3
     assert sum(bool(row.get("error")) for row in rows) == 1
-    assert {row["input"] for row in rows if not row.get("error")} == {"첫번째", "second"}
+    assert {row["input"] for row in rows if not row.get("error")} == {
+        "첫번째",
+        "second",
+    }
     assert all(row["sourceType"] == "hdfs" for row in rows)
     assert all(
         row["source"].startswith("hdfs://namenode.example.test:8020/") for row in rows
@@ -116,6 +119,32 @@ async def test_resume_uses_cursor_and_rejects_changed_files(source: dict) -> Non
         assert "changed" in rows[0]["error"]
     finally:
         EXECUTION_CONTROL.reset(token)
+
+
+@pytest.mark.anyio
+async def test_results_carry_only_patterns_matching_their_file(source: dict) -> None:
+    root = Path(source["path"])
+    (root / "access.log").write_text("access\n")
+    (root / "cache.txt").write_text("cache\n")
+    spec = register({**source, "path": f"{root}/*.log\n{root}/*.txt\n{root}"})
+    overlap = register({**source, "path": f"{root}/access.log"})
+    await hdfs_sources.prepare_hdfs_sources([spec, overlap], "batch")
+    assert overlap["hdfsFiles"] == []
+    (root / "cache.txt").write_text("changed\n")
+    rows = [row async for row in hdfs_sources.read_hdfs_sources([spec])]
+
+    def uri(path: str) -> str:
+        return source_pattern({**spec, "path": path})
+
+    assert {row["source"]: row["sourcePatterns"] for row in rows} == {
+        uri(f"{root}/access.log"): [
+            uri(f"{root}/*.log"),
+            uri(str(root)),
+            uri(f"{root}/access.log"),
+        ],
+        uri(f"{root}/cache.txt"): [uri(f"{root}/*.txt"), uri(str(root))],
+    }
+    assert [row["sourceFailure"] for row in rows if row.get("sourceFailure")] == [True]
 
 
 @pytest.mark.anyio

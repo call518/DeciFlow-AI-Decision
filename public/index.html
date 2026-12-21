@@ -95,6 +95,7 @@
             <div class="action-registration">
               <label data-i18n="common.name">Name<input id="task-name" type="text" required></label>
               <label data-i18n="tasks.modeLabel">Mode<select id="source-mode"><option value="batch" data-i18n="common.batch">Batch</option><option value="realtime" data-i18n="common.realtime">Realtime</option></select></label>
+              <label id="task-policy-field" hidden data-i18n="tasks.processingPolicy">Processing Policy<select id="task-policy" aria-describedby="task-mode-note"><option value="all" data-i18n="tasks.processAll">Process All</option><option value="latest" data-i18n="tasks.latestOnly">Latest Only</option></select></label>
               <label id="task-trigger-field" data-i18n="common.execution">Execution<select id="task-trigger"><option value="manual" data-i18n="tasks.manualRunOnce">Manual — run once</option><option value="cron" data-i18n="tasks.cronSchedule">Cron Schedule</option></select></label>
               <label id="task-cron-field" hidden data-i18n="tasks.cronExpression">Cron Expression<input id="task-cron" type="text" placeholder="*/15 * * * *"></label>
               <label id="task-timezone-field" hidden data-i18n="tasks.timezoneIANA">Timezone (IANA)<input id="task-timezone" type="text" placeholder="Asia/Seoul"></label>

@@ -117,11 +117,16 @@ def _manifest(spec: Result) -> list[Result]:
     files: dict[str, Result] = {}
     try:
         for pattern in source_paths(spec["path"]):
+            uri = source_pattern({**spec, "path": pattern})
             for info in _files(filesystem, pattern):
+                if info.path in files:
+                    files[info.path]["sourcePatterns"].append(uri)
+                    continue
                 files[info.path] = {
                     "path": info.path,
                     "size": info.size,
                     "mtimeNs": info.mtime_ns,
+                    "sourcePatterns": [uri],
                 }
     finally:
         if spec.get("type") == "webhdfs":
@@ -131,7 +136,7 @@ def _manifest(spec: Result) -> list[Result]:
 
 async def prepare_hdfs_sources(specs: list[Result], mode: str) -> None:
     """Freeze the file list once and reject conflicting overlapping assignments."""
-    seen: dict[str, Result] = {}
+    seen: dict[str, tuple[Result, Result]] = {}
     for spec in specs:
         if spec.get("type") not in {"hdfs", "webhdfs"}:
             continue
@@ -154,10 +159,16 @@ async def prepare_hdfs_sources(specs: list[Result], mode: str) -> None:
                     "tokenFile",
                     "caFile",
                 )
-                if any(previous.get(key) != spec.get(key) for key in fields):
+                if any(previous[0].get(key) != spec.get(key) for key in fields):
                     raise ValueError(f"Conflicting HDFS Source settings for: {uri}")
+                patterns = previous[1]["sourcePatterns"]
+                patterns.extend(
+                    pattern
+                    for pattern in item["sourcePatterns"]
+                    if pattern not in patterns
+                )
                 continue
-            seen[uri] = spec
+            seen[uri] = (spec, item)
             spec["hdfsFiles"].append(item)
 
 
@@ -222,7 +233,7 @@ async def _lines(
                 await anyio.to_thread.run_sync(reader.close)
 
 
-def _metadata(spec: Result) -> Result:
+def _metadata(spec: Result, item: Result) -> Result:
     cluster = source_pattern({**spec, "path": "/"}).rstrip("/")
     return {
         "hostId": cluster,
@@ -232,10 +243,7 @@ def _metadata(spec: Result) -> Result:
         "sourceId": spec["sourceId"],
         "sourceName": spec["name"],
         "sourceType": spec["type"],
-        "sourcePatterns": [
-            source_pattern({**spec, "path": path})
-            for path in source_paths(spec["path"])
-        ],
+        "sourcePatterns": item["sourcePatterns"],
         **({"actionId": spec["actionId"]} if spec.get("actionId") else {}),
     }
 
@@ -252,10 +260,10 @@ async def _worker(
                 source_records(_lines(filesystems[key], spec, item), spec)
             ) as records:
                 async for record in records:
-                    yield {**record, **_metadata(spec)}
+                    yield {**record, **_metadata(spec, item)}
         except (OSError, ValueError, UnicodeError) as error:
             yield {
-                **_metadata(spec),
+                **_metadata(spec, item),
                 "input": "",
                 "profile": spec["profile"],
                 "chunkEvents": spec["chunkEvents"],

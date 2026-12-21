@@ -16,7 +16,8 @@ from asyncssh.constants import (
 
 from deciflow.chunks import source_records
 from deciflow.classifier import EXECUTION_CONTROL, Result
-from deciflow.source_registry import source_paths, source_pattern, source_patterns
+from deciflow.latest import follow_latest
+from deciflow.source_registry import source_paths, source_pattern
 from deciflow.sources import merge_batch
 from deciflow.ssh_hosts import ssh_connection_options
 
@@ -60,22 +61,17 @@ async def _scan_pattern(
 
 
 async def _scan(
-    sftp: asyncssh.SFTPClient, pattern: str
-) -> dict[str, asyncssh.SFTPAttrs]:
-    paths: dict[str, asyncssh.SFTPAttrs] = {}
-    for entry in source_paths(pattern):
-        paths.update(await _scan_pattern(sftp, entry))
-    return dict(sorted(paths.items()))
-
-
-async def _paths(sftp: asyncssh.SFTPClient, pattern: str) -> list[str]:
-    paths: dict[str, asyncssh.SFTPAttrs] = {}
+    sftp: asyncssh.SFTPClient, pattern: str, *, require_matches: bool = False
+) -> dict[str, tuple[asyncssh.SFTPAttrs, list[str]]]:
+    """Map each matched file to its attributes and the configured paths matching it."""
+    paths: dict[str, tuple[asyncssh.SFTPAttrs, list[str]]] = {}
     for entry in source_paths(pattern):
         matches = await _scan_pattern(sftp, entry)
-        if not matches:
+        if require_matches and not matches:
             raise ValueError(f"No remote regular files match: {entry}")
-        paths.update(matches)
-    return sorted(paths)
+        for path, attrs in matches.items():
+            paths[path] = (attrs, [*paths.get(path, (attrs, []))[1], entry])
+    return dict(sorted(paths.items()))
 
 
 def _signature(attrs: asyncssh.SFTPAttrs) -> tuple[int | None, ...]:
@@ -221,6 +217,7 @@ async def _lines(
 async def _chunks(
     sftp: asyncssh.SFTPClient,
     path: str,
+    patterns: list[str],
     spec: Result,
     *,
     live: bool,
@@ -228,8 +225,18 @@ async def _chunks(
     changed: asyncio.Event | None = None,
     removed: asyncio.Event | None = None,
 ) -> AsyncGenerator[Result, None]:
-    async with aclosing(
-        source_records(
+    stream = (
+        follow_latest(
+            path,
+            spec,
+            source_pattern({**spec, "path": path}),
+            from_start,
+            removed,
+            sftp,
+            changed,
+        )
+        if live and spec.get("latestOnly")
+        else source_records(
             _lines(
                 sftp,
                 path,
@@ -242,14 +249,17 @@ async def _chunks(
             spec,
             live=live,
         )
-    ) as records:
+    )
+    async with aclosing(stream) as records:
         async for record in records:
             yield {
                 **record,
                 "sourceId": spec["sourceId"],
                 "sourceName": spec["name"],
                 "sourceType": "ssh",
-                "sourcePatterns": source_patterns(spec),
+                "sourcePatterns": [
+                    source_pattern({**spec, "path": pattern}) for pattern in patterns
+                ],
                 **({"actionId": spec["actionId"]} if spec.get("actionId") else {}),
             }
 
@@ -275,7 +285,7 @@ async def _follow(
                 now = monotonic()
                 # SFTP v3 timestamps can miss same-size replacements within a second.
                 probe = now - last_probe >= 1
-                for path, attrs in paths.items():
+                for path, (attrs, patterns) in paths.items():
                     signature = _signature(attrs)
                     if path not in watchers:
                         changes[path] = asyncio.Event()
@@ -283,6 +293,7 @@ async def _follow(
                         records = _chunks(
                             sftp,
                             path,
+                            patterns,
                             spec,
                             live=True,
                             from_start=not initial,
@@ -343,13 +354,13 @@ async def read_remote(
             if live:
                 stream = _follow(sftp, spec)
             else:
-                paths = await _paths(sftp, spec["path"])
+                paths = await _scan(sftp, spec["path"], require_matches=True)
                 if not paths:
                     raise ValueError(f"No remote regular files match: {spec['path']}")
                 stream = merge_batch(
                     [
-                        _chunks(sftp, path, spec, live=False, from_start=True)
-                        for path in paths
+                        _chunks(sftp, path, patterns, spec, live=False, from_start=True)
+                        for path, (_, patterns) in paths.items()
                     ]
                 )
             async with aclosing(stream) as records:

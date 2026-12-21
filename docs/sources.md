@@ -44,7 +44,7 @@ For the supplied consultation sample, use
 for the other consultation sample, use `/host-logs/sample-logs/voc-central-gov-consulting-qna.jsonl` and
 `consulting_content`. These paths assume the Compose host sample mount.
 
-- Local and SSH use the same parser in Batch and Realtime. Malformed objects, missing/nontext fields, and incomplete records at rotation become individual failures; subsequent records continue.
+- Local and SSH use the same parser in Batch and Realtime. Malformed objects, missing/nontext fields, and incomplete records at rotation in Process All become individual failures; subsequent records continue.
 - Results retain canonical `input`, remaining `inputRecord` metadata on success, `contentInInput: true`, and `recordNumber` (file line or observed line in Realtime). Malformed raw input is preserved as `rawInput`. Blank lines are skipped.
 - Nested field paths, JSON arrays, multiline JSON objects, and CSV are not supported in this version.
 

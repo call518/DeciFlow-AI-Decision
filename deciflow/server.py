@@ -81,6 +81,7 @@ from deciflow.hdfs_sources import (
 )
 from deciflow.host_sources import host_metadata, read_host_sources
 from deciflow.jobs import JOBS, Job, read_archived_run, replay_archived_run
+from deciflow.latest import select_latest
 from deciflow.paths import RESOURCE_ROOT, default_config_directory, resolve_env_path
 from deciflow.profiles import (
     DEFAULT_PROFILES,
@@ -551,6 +552,7 @@ async def handle_file_events(
     actions: list[Result] | None = None,
     profile_snapshot: dict[str, Result] | None = None,
     previous: Result | None = None,
+    processing_policy: str = "all",
 ) -> AsyncGenerator[str, None]:
     """Stream classifications from a file without buffering its full contents."""
     with use_actions(actions or []), use_source_snapshot(specs or []):
@@ -579,6 +581,8 @@ async def handle_file_events(
                 else values,
             }
         )
+        if processing_policy == "latest" and specs:
+            specs = [{**spec, "latestOnly": True} for spec in specs]
         if specs is not None and mode == "realtime":
             records = follow_configured(
                 [
@@ -600,6 +604,8 @@ async def handle_file_events(
         if specs and any(spec.get("type") in {"hdfs", "webhdfs"} for spec in specs):
             records = merge_batch([records, read_hdfs_sources(specs)])
         control = EXECUTION_CONTROL.get()
+        if processing_policy == "latest":
+            records = select_latest(records)
         if control is not None and control.replay is not None:
             records = handle_recovered_records(records, control)
         try:
@@ -668,13 +674,17 @@ class EngineUnavailableError(ValueError):
 
 
 async def prepare_file_execution(
-    mode: str, values: object
+    mode: str, values: object, processing_policy: str = "all"
 ) -> tuple[Result, AsyncGenerator[str, None]]:
     """Resolve settings once for both direct file requests and saved Tasks."""
     if getattr(app.state, "restart_requested", False) or getattr(
         app.state, "reset_requested", False
     ):
         raise EngineUnavailableError("Application maintenance is in progress.")
+    if processing_policy not in ("all", "latest") or (
+        mode != "realtime" and processing_policy != "all"
+    ):
+        raise ValueError("Invalid Realtime processing policy.")
     specs = parse_source_settings(values)
     await prepare_hdfs_sources(specs, mode)
     profile_snapshot = deepcopy(PROFILES)
@@ -709,6 +719,7 @@ async def prepare_file_execution(
         "mode": mode,
         "sources": specs,
         "recoveryVersion": 1,
+        **({"processingPolicy": processing_policy} if mode == "realtime" else {}),
         "profileSnapshot": profile_snapshot,
         "actionSnapshot": actions,
         "engine": engine.name,
@@ -716,7 +727,14 @@ async def prepare_file_execution(
         "runtimeSnapshot": dict(engine.runtime or {}),
     }
     return settings, handle_file_events(
-        values, paths, mode, engine, specs, actions, profile_snapshot
+        values,
+        paths,
+        mode,
+        engine,
+        specs,
+        actions,
+        profile_snapshot,
+        processing_policy=processing_policy,
     )
 
 
@@ -788,7 +806,7 @@ async def launch_task(task: Result, trigger: str) -> Result:
         try:
             TASK_STARTING_SOURCES[identity] = parse_source_settings(task["sources"])
             settings, events = await prepare_file_execution(
-                task["mode"], task["sources"]
+                task["mode"], task["sources"], task.get("processingPolicy", "all")
             )
             current = next(
                 (item for item in load_tasks() if item["id"] == identity), None
@@ -855,6 +873,7 @@ async def restore_task_runs() -> set[str]:
                 actions,
                 settings["profileSnapshot"],
                 snapshot,
+                settings.get("processingPolicy", "all"),
             )
             job = Job(settings, events, get_data_directory(), restored=snapshot)
             JOBS[job.id] = job
@@ -1846,6 +1865,14 @@ async def handle_result_page(request: Request) -> Response:
                 "pausedMs": snapshot.get("pausedMs"),
             }
 
+            if snapshot["settings"].get("mode") == "realtime":
+                metadata["processingPolicy"] = snapshot["settings"].get(
+                    "processingPolicy", "all"
+                )
+                if metadata["processingPolicy"] == "latest":
+                    metadata["runSkippedBytes"] = snapshot["counts"].get(
+                        "skippedBytes", 0
+                    )
             if reviewed_only:
                 metadata["exportScope"] = "reviewed-changes"
 

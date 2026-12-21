@@ -98,8 +98,9 @@ async def test_batch_restart_keeps_id_results_and_pending_inputs(
 
 
 @pytest.mark.parametrize("paused", [False, True])
+@pytest.mark.parametrize("policy", ["all", "latest"])
 async def test_realtime_restart_reads_downtime_lines_from_idle_cursor(
-    recovery_task: Result, monkeypatch: pytest.MonkeyPatch, paused: bool
+    recovery_task: Result, monkeypatch: pytest.MonkeyPatch, paused: bool, policy: str
 ) -> None:
     calls: list[str] = []
 
@@ -108,7 +109,9 @@ async def test_realtime_restart_reads_downtime_lines_from_idle_cursor(
         return {"category": "normal", "review": False}
 
     monkeypatch.setattr(server, "classify_log", classify)
-    task = save_task({**recovery_task["task"], "mode": "realtime"})
+    task = save_task(
+        {**recovery_task["task"], "mode": "realtime", "processingPolicy": policy}
+    )
     job = JOBS[(await server.launch_task(task, "manual"))["jobId"]]
     async with asyncio.timeout(5):
         while not job.store.checkpoints(job.id):
@@ -118,6 +121,8 @@ async def test_realtime_restart_reads_downtime_lines_from_idle_cursor(
     await job.suspend()
     JOBS.clear()
     with recovery_task["path"].open("a") as file:
+        if policy == "latest":
+            file.write("obsolete\n")
         file.write("during downtime\n")
     await server.restore_task_runs()
     recovered = JOBS[job.id]
