@@ -110,22 +110,19 @@ write default is required. The workflow does not create tags or commits.
 
 - Existing package versions cannot be overwritten. If a publishing job fails before upload, fix the cause and rerun the failed job in the same workflow run to reuse the build artifacts.
 - If only GitHub Release creation fails, rerun only the failed Release job; do not rerun successful package uploads. A Release failure does not roll back packages already published to either index.
-- Installing or running local checks does not upload anything; `python3 -m scripts.publish_release TAG` is a publishing command for the workflow.
+- Installing or running local checks does not upload anything; `python3 -m scripts.publish_release TAG changelog/CHANGELOG.md` is a publishing command for the workflow.
 
-## Generate the Changelog
+## Release Changelog
 
-From the DeciFlow checkout with full Git history, release tags, and a GitHub
-`origin`, run `python scripts/generate_changelog.py` with Python 3.11 or newer.
-This regenerates [CHANGELOG.md](../CHANGELOG.md) for existing tags. Sections are
-ordered by version and use UTC dates. Each section lists non-merge commits that
-changed files other than `CHANGELOG.md`, newest by author time first.
+On the commit to release, replace `X.Y.Z` with the version and run:
 
-To prepare a new release, pass its intended tag, for example
-`python scripts/generate_changelog.py 0.8.0`. The script adds the commits since
-the highest existing release tag to a section dated today in UTC. Commit the
-generated file before creating the matching tag. Run the generator without a
-version to refresh the section dates from the tags.
+```bash
+git tag -a X.Y.Z -m X.Y.Z && git push origin X.Y.Z
+```
 
+- CI uses the full Git history to generate `CHANGELOG.md` through the pushed tag. Generation and artifact upload must succeed before TestPyPI and PyPI publication.
+- The GitHub Release includes `CHANGELOG.md` as an asset. The generated file is ignored by Git.
+- To preview locally, run `python scripts/generate_changelog.py TAG` with Python 3.9 or newer and an existing release tag. Running it without a tag displays help.
 
 ## Verify a Distribution
 

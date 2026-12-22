@@ -138,6 +138,24 @@ def test_invalid_tag_does_not_call_commands(commands) -> None:
     assert commands["calls"] == []
 
 
+def test_release_creation_attaches_changelog(commands, tmp_path) -> None:
+    asset = tmp_path / "CHANGELOG.md"
+    asset.write_text("# Changelog\n")
+    publish_release.publish_release(REPOSITORY, "0.6.6", (str(asset),))
+    args, notes = commands["created"][0]
+    assert args[-1] == str(asset)
+    assert "Initial release." in notes
+    assert "# Changelog" not in notes
+
+
+def test_missing_asset_blocks_publication(commands, tmp_path) -> None:
+    with pytest.raises(ValueError, match="Release assets not found"):
+        publish_release.publish_release(
+            REPOSITORY, "0.6.6", (str(tmp_path / "CHANGELOG.md"),)
+        )
+    assert commands["calls"] == []
+
+
 def test_ci_checks_lock_before_install_and_gates_publication_on_chrome() -> None:
     workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
     for filename, job in (("pytest.yml", "pytest"), ("pypi-publish.yml", "build")):
@@ -166,7 +184,27 @@ def test_release_job_is_separate_and_uses_scoped_permissions() -> None:
     assert job["steps"][0]["with"]["fetch-depth"] == 0
     assert job["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert (
-        job["steps"][-1]["run"] == 'python3 -m scripts.publish_release "$RELEASE_TAG"'
+        job["steps"][-1]["run"]
+        == 'python3 -m scripts.publish_release "$RELEASE_TAG" changelog/CHANGELOG.md'
     )
+    assert job["steps"][-2]["with"] == {"name": "changelog", "path": "changelog/"}
     for name in ("publish-to-testpypi", "publish-to-pypi"):
         assert workflow["jobs"][name]["permissions"] == {"id-token": "write"}
+
+
+def test_build_generates_tag_changelog_before_publication() -> None:
+    root = Path(__file__).resolve().parents[1]
+    workflow = yaml.safe_load((root / ".github/workflows/pypi-publish.yml").read_text())
+    steps = workflow["jobs"]["build"]["steps"]
+    assert steps[0]["with"]["fetch-depth"] == 0
+    assert steps[1]["with"]["python-version"] == "3.12"
+    generate = next(step for step in steps if step["name"] == "Generate Changelog")
+    upload = next(step for step in steps if step["name"] == "Upload Changelog")
+    assert generate["env"]["RELEASE_TAG"] == "${{ github.ref_name }}"
+    assert generate["run"] == 'python scripts/generate_changelog.py "$RELEASE_TAG"'
+    assert steps.index(generate) < steps.index(upload)
+    assert upload["with"] == {
+        "name": "changelog",
+        "path": "CHANGELOG.md",
+        "if-no-files-found": "error",
+    }

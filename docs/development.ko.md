@@ -104,20 +104,19 @@ node --test tests/test_browser.mjs
 
 - 이미 게시된 패키지 버전은 덮어쓸 수 없습니다. 업로드 전에 게시 작업이 실패하면 원인을 해결하고 같은 워크플로 실행에서 실패한 작업을 재실행하여 기존 배포 파일을 사용하세요.
 - GitHub Release 생성만 실패하면 실패한 Release 작업만 재실행하고 성공한 패키지 업로드는 재실행하지 마세요. Release 실패는 이미 인덱스에 게시된 패키지를 되돌리지 않습니다. 설치나 로컬 검증은 업로드하지 않습니다.
-- `python3 -m scripts.publish_release TAG`는 워크플로용 게시 명령입니다.
+- `python3 -m scripts.publish_release TAG changelog/CHANGELOG.md`는 워크플로용 게시 명령입니다.
 
-## 변경 이력 생성
+## 릴리즈 변경 이력
 
-전체 Git 이력과 릴리스 태그가 있고 GitHub `origin`이 설정된 DeciFlow 저장소에서
-Python 3.11 이상으로 `python scripts/generate_changelog.py`를 실행합니다.
-[CHANGELOG.md](../CHANGELOG.md)는 기존 태그를 버전 순서와 UTC 날짜로 기록합니다.
-각 섹션은 `CHANGELOG.md` 외의 파일을 변경한 비병합 커밋을 작성 시각 기준 최신순으로 표시합니다.
+릴리즈할 커밋에서 `X.Y.Z`를 실제 버전으로 바꿔 실행합니다.
 
-새 릴리스를 준비할 때는 `python scripts/generate_changelog.py 0.8.0`처럼 생성할
-태그를 전달합니다. 기존 최고 버전 태그 이후의 커밋이 오늘의 UTC 날짜로 추가됩니다.
-생성된 파일을 커밋한 뒤 같은 태그를 만드세요. 태그 날짜로 섹션을 갱신하려면 버전 인수
-없이 생성 명령을 실행하세요.
+```bash
+git tag -a X.Y.Z -m X.Y.Z && git push origin X.Y.Z
+```
 
+- CI는 전체 Git 이력으로 push한 태그까지의 `CHANGELOG.md`를 생성합니다. 생성과 artifact 업로드가 성공한 뒤에 TestPyPI와 PyPI 게시를 진행합니다.
+- GitHub Release는 `CHANGELOG.md`를 첨부 파일로 제공합니다. 생성된 파일은 Git 추적 대상에서 제외합니다.
+- 로컬에서 확인하려면 Python 3.9 이상에서 `python scripts/generate_changelog.py TAG`를 실행합니다. `TAG`는 기존 릴리즈 태그입니다. 인수 없이 실행하면 도움말을 표시합니다.
 
 ## 배포 파일 검증
 

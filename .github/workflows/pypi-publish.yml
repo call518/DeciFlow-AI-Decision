@@ -52,6 +52,18 @@ jobs:
       - name: Test Installed Wheel
         run: uv run --frozen python scripts/check_distribution.py dist/*.whl
 
+      - name: Generate Changelog
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python scripts/generate_changelog.py "$RELEASE_TAG"
+
+      - name: Upload Changelog
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: changelog
+          path: CHANGELOG.md
+          if-no-files-found: error
+
       - name: Upload Distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -120,5 +132,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Publish Release with Commit Messages
-        run: python3 -m scripts.publish_release "$RELEASE_TAG"
+      - name: Download Changelog
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: changelog
+          path: changelog/
+
+      - name: Publish Release with Commit Messages and Changelog
+        run: python3 -m scripts.publish_release "$RELEASE_TAG" changelog/CHANGELOG.md
